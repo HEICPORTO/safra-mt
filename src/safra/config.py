@@ -26,8 +26,15 @@ TABELAS_PAM = [
 
 # Variáveis do SIDRA usadas
 VARIAVEIS = {
-    109: "area_plantada_ha",
+    109: "area_plantada_ha",   # tabela 1612
+    8331: "area_plantada_ha",  # tabela 5457 (mesmo conceito, outro código)
     216: "area_colhida_ha",
     214: "producao_t",
     112: "rendimento_kg_ha",
+}
+
+# Quais códigos pedir em cada tabela (a 5457 usa 8331 para área plantada)
+VARIAVEIS_POR_TABELA = {
+    1612: [109, 216, 214, 112],
+    5457: [8331, 216, 214, 112],
 }

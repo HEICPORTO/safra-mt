@@ -20,7 +20,7 @@ _SEM_DADO = {"-", "..", "...", "X", ""}
 
 def montar_url(tabela: int, classificacao: int, produto: int, uf: int = config.UF_MT) -> str:
     """Monta a URL da API: todos os municípios da UF, todos os anos, 4 variáveis, 1 produto."""
-    variaveis = ",".join(str(v) for v in config.VARIAVEIS)
+    variaveis = ",".join(str(v) for v in config.VARIAVEIS_POR_TABELA[tabela])
     return (
         f"{config.SIDRA_BASE}/t/{tabela}"
         f"/n6/in%20n3%20{uf}"

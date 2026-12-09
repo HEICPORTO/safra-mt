@@ -94,5 +94,6 @@ def test_url_tem_municipios_de_mt_e_as_quatro_variaveis():
     url = pam.montar_url(5457, 782, 40124)
     assert "/t/5457/" in url
     assert "in%20n3%2051" in url
-    assert "/v/109,216,214,112/" in url
+    assert "/v/8331,216,214,112/" in url
+    assert "/v/109,216,214,112/" in pam.montar_url(1612, 81, 2713)
     assert url.endswith("/c782/40124")
