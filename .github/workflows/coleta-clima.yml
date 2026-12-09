@@ -1,0 +1,37 @@
+name: Coleta clima (NASA POWER)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  clima:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: pip install -e .[dev]
+      - name: Testes
+        run: pytest -q
+      - name: Baixar produtividade (IBGE)
+        run: python scripts/01_baixar_pam.py > /dev/null
+      - name: Baixar clima (NASA POWER)
+        run: python scripts/02_baixar_clima.py | tee resumo_clima.txt
+      - name: Resumo na página da execução
+        if: always()
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat resumo_clima.txt >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dados-clima-mt
+          path: |
+            data/processed/clima_safra_mt.parquet
+            data/processed/centros_municipios.csv
+            data/processed/pam_soja_mt.parquet
+            resumo_clima.txt
