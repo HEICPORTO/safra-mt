@@ -2,7 +2,7 @@
 
 Sistema de **previsão de produtividade de soja em Mato Grosso**, construído com dados abertos, custo zero ou muito baixo e crescimento por etapas. Trabalho de Conclusão de Curso de Ciência da Computação (UNEMAT).
 
-> **Status:** etapa 1 de 7 concluída (coleta do histórico de produtividade). O modelo, o clima, o painel web e o cadastro de fazendas ainda não existem. Veja o [roadmap](#roadmap).
+> **Status:** etapas 1 e 2 de 7 concluídas (produtividade do IBGE e clima da NASA POWER). O modelo, o painel web e o cadastro de fazendas ainda não existem. Veja o [roadmap](#roadmap).
 
 ---
 
@@ -58,7 +58,7 @@ Esse histórico é a **resposta que o modelo tenta prever** (a variável-alvo). 
 | Fonte | O que entrega | Etapa |
 |---|---|---|
 | IBGE PAM | produtividade histórica por município (alvo) | 1 (feita) |
-| NASA POWER, INMET, CHIRPS | chuva, temperatura e radiação por safra | 2 |
+| NASA POWER (INMET e CHIRPS como reforço) | chuva, temperatura e radiação por safra, de 1982 a 2025 | 2 (feita) |
 | MODIS / Sentinel-2 | NDVI (vigor da vegetação) | 3 e 7 |
 | MapBiomas, malhas do IBGE | onde há soja, limites municipais | 3 |
 
@@ -88,7 +88,7 @@ Descartados: Streamlit Community Cloud (hiberna após 12 h sem acesso) e Supabas
 | Etapa | O que é | Estado |
 |---|---|---|
 | 1 | Coleta e limpeza do IBGE (PAM) | **concluída** |
-| 2 | Clima por município e safra | a fazer |
+| 2 | Clima por município e safra (NASA POWER) | **concluída** |
 | 3 | Tabela de treino e modelos de referência | a fazer |
 | 4 | Modelos de ML, validação e incerteza | a fazer |
 | 5 | Gravar previsões no Firestore | a fazer |
