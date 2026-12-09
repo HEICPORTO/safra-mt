@@ -1,2 +1,135 @@
-# safra-mt
-Sistema de previsão de produtividade de soja em Mato Grosso (TCC - UNEMAT)
+# Safra·MT
+
+Sistema de **previsão de produtividade de soja em Mato Grosso**, construído com dados abertos, custo zero ou muito baixo e crescimento por etapas. Trabalho de Conclusão de Curso de Ciência da Computação (UNEMAT).
+
+> **Status:** etapa 1 de 7 concluída (coleta do histórico de produtividade). O modelo, o clima, o painel web e o cadastro de fazendas ainda não existem. Veja o [roadmap](#roadmap).
+
+---
+
+## 1. O problema
+
+A produtividade da soja (sacas por hectare, sc/ha) muda de safra para safra, principalmente por causa do clima. Quem planeja compra de insumos, armazenagem, logística e venda precisa de uma estimativa **antes** da colheita, e hoje as estimativas públicas saem tarde e em nível agregado.
+
+## 2. A ideia
+
+Prever a produtividade de cada **município** de Mato Grosso a cada safra, a partir de:
+
+- o histórico oficial de produtividade (IBGE);
+- o clima da safra (chuva, temperatura, radiação);
+- o vigor da vegetação visto por satélite (NDVI).
+
+Sobre essa previsão municipal existe uma **camada do cliente**: o produtor cadastra sua fazenda e seus talhões (áreas de plantio), informa cultura e data de plantio, e o sistema mostra a previsão para a região dele e o acompanhamento da lavoura por satélite.
+
+## 3. O que é validado e o que não é
+
+| Parte | Situação científica |
+|---|---|
+| Previsão por **município** | Treinada e avaliada com dados públicos de verdade. É o núcleo do TCC. |
+| Indicador por **talhão** (NDVI) | Mostra o vigor da lavoura comparado à média do município. **Não é previsão de produtividade**, porque não existe dado público de produtividade por talhão para validar. |
+
+Essa separação é proposital e vai para a monografia como limitação e trabalho futuro.
+
+## 4. Como o sistema funciona
+
+```
+  FONTES ABERTAS            PIPELINE (GitHub Actions)             BANCO               SITE
+ ┌──────────────┐       ┌───────────────────────────────┐     ┌──────────┐     ┌──────────────┐
+ │ IBGE (PAM)   │──────▶│ 1. coletar e limpar           │     │          │     │ painel web   │
+ │ NASA POWER   │       │ 2. montar variáveis por safra │────▶│ Firestore│────▶│ mapa 3D      │
+ │ INMET/CHIRPS │       │ 3. treinar e validar modelos  │     │ (previsões│     │ ranking      │
+ │ NDVI (MODIS) │       │ 4. gerar previsões            │     │ cadastros)│     │ Minha fazenda│
+ └──────────────┘       └───────────────────────────────┘     └──────────┘     └──────────────┘
+                              roda sozinho, na nuvem                    Firebase Hosting + Auth
+```
+
+Ideia central: **o modelo não precisa ficar ligado o tempo todo**. Ele roda em lote, em horários agendados, e grava os resultados prontos no banco. O site só lê esses resultados, e por isso fica sempre no ar sem depender de computador pessoal.
+
+## 5. Os dados
+
+O que já foi coletado (etapa 1):
+
+- **Fonte:** IBGE, Produção Agrícola Municipal (PAM), pela API SIDRA.
+- **Recorte:** soja em grão, todos os municípios de Mato Grosso, de 1974 a 2025.
+- **Variáveis:** área plantada, área colhida, produção (t) e rendimento (kg/ha). A produtividade em sc/ha é kg/ha ÷ 60.
+- **Resultado:** 140 municípios com soja, dos quais 114 têm 15 safras ou mais (base para o modelo).
+
+Esse histórico é a **resposta que o modelo tenta prever** (a variável-alvo). Sozinho ele não basta para prever bem, porque diz *quanto* se produziu, mas não *por que* a safra foi boa ou ruim. Isso vem das próximas fontes:
+
+| Fonte | O que entrega | Etapa |
+|---|---|---|
+| IBGE PAM | produtividade histórica por município (alvo) | 1 (feita) |
+| NASA POWER, INMET, CHIRPS | chuva, temperatura e radiação por safra | 2 |
+| MODIS / Sentinel-2 | NDVI (vigor da vegetação) | 3 e 7 |
+| MapBiomas, malhas do IBGE | onde há soja, limites municipais | 3 |
+
+## 6. O modelo
+
+1. **Referências simples primeiro:** média histórica e tendência linear. O modelo final precisa superá-las para justificar a complexidade.
+2. **Modelos de aprendizado de máquina:** Ridge, Random Forest, XGBoost, LightGBM.
+3. **Validação temporal:** treina com as safras passadas e testa na seguinte (leave-one-safra-out), nunca embaralhando o tempo.
+4. **Métricas:** MAE, RMSE, MAPE e R².
+5. **Incerteza:** intervalos de previsão, para o painel mostrar uma faixa e não um número único.
+
+## 7. Arquitetura na nuvem (decisão)
+
+| Peça | Serviço | Por quê |
+|---|---|---|
+| Código e agendamento | GitHub + GitHub Actions | roda a coleta e o treino sem máquina própria; gratuito em repositório público |
+| Desenvolvimento | GitHub Codespaces | VS Code no navegador, sem instalar nada |
+| Banco de dados | Firebase Firestore | previsões prontas e cadastros dos clientes; plano gratuito suficiente |
+| Login | Firebase Auth | cada produtor vê só os próprios dados |
+| Site | Firebase Hosting | site estático, sempre no ar |
+| NDVI sob demanda | Cloud Run (etapa final) | só se necessário; exige conta de cobrança |
+
+Descartados: Streamlit Community Cloud (hiberna após 12 h sem acesso) e Supabase gratuito (pausa após 1 semana sem uso).
+
+## 8. Situação atual
+
+| Etapa | O que é | Estado |
+|---|---|---|
+| 1 | Coleta e limpeza do IBGE (PAM) | **concluída** |
+| 2 | Clima por município e safra | a fazer |
+| 3 | Tabela de treino e modelos de referência | a fazer |
+| 4 | Modelos de ML, validação e incerteza | a fazer |
+| 5 | Gravar previsões no Firestore | a fazer |
+| 6 | Painel web, login e cadastro de fazendas | a fazer |
+| 7 | NDVI por talhão | a fazer |
+
+## 9. Estrutura do repositório
+
+```
+safra-mt/
+├─ .devcontainer/        ambiente do Codespaces
+├─ .github/workflows/    coleta agendada (coleta-pam.yml)
+├─ src/safra/            código Python (config.py, pam.py)
+├─ scripts/              scripts de cada etapa (01_baixar_pam.py)
+├─ tests/                testes automáticos
+├─ notebooks/            análises exploratórias
+├─ docs/                 decisões do projeto
+└─ data/                 dados locais (raw, processed, external; fora do Git)
+```
+
+## 10. Como rodar
+
+**Sem instalar nada:** em **Actions**, escolha **Coleta PAM (IBGE)** e clique em **Run workflow**. Ao final, baixe os arquivos em *Artifacts*. O fluxo também roda sozinho todo dia 1 do mês.
+
+**No Codespaces:** em **Code → Codespaces → Create codespace on main**; depois, no terminal:
+
+```bash
+python scripts/01_baixar_pam.py
+pytest
+```
+
+## 11. Limitações conhecidas
+
+- Dados do IBGE saem com atraso e o município novo (emancipado) tem série curta.
+- Previsão por talhão não é validada (ver seção 3).
+- Os resultados dependem da qualidade do clima e do NDVI disponíveis por safra.
+
+## 12. Fontes
+
+IBGE/SIDRA (PAM, tabelas 1612 e 5457), NASA POWER, INMET, CHIRPS, MODIS/Sentinel-2, MapBiomas.
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).
