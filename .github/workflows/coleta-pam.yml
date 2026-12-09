@@ -1,0 +1,33 @@
+name: Coleta PAM (IBGE)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 1 * *"   # todo dia 1 do mês, 09:00 UTC
+
+jobs:
+  coleta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: pip install -e .[dev]
+      - name: Testes
+        run: pytest -q
+      - name: Baixar e limpar dados do IBGE
+        run: python scripts/01_baixar_pam.py | tee resumo.txt
+      - name: Resumo na página da execução
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat resumo.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dados-pam-soja-mt
+          path: |
+            data/processed/pam_soja_mt.parquet
+            data/processed/cobertura_municipios.csv
+            resumo.txt
