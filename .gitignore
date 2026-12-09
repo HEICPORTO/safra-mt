@@ -221,3 +221,29 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Dados: os brutos e processados não vão para o Git (são reproduzidos pelos scripts)
+data/raw/*
+data/processed/*
+data/external/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/external/.gitkeep
+
+# Segredos e ambiente
+.env
+*.key
+secrets.toml
+
+# Editor / sistema
+.vscode/
+.idea/
+.DS_Store

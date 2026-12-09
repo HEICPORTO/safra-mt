@@ -1,0 +1,8 @@
+# Tema do painel (mesmo visual do protótipo: fundo escuro, verde-limão, âmbar para previsão)
+[theme]
+base = "dark"
+primaryColor = "#C5F04A"
+backgroundColor = "#0A120E"
+secondaryBackgroundColor = "#121D17"
+textColor = "#EAF2EC"
+font = "sans serif"
