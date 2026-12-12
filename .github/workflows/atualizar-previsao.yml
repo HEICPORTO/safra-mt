@@ -1,0 +1,48 @@
+name: Atualizar previsão
+
+# Baixa o clima da safra em andamento, refaz a previsão e grava no Firebase.
+# Roda toda segunda-feira e pode ser disparado à mão.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: "Gravar no Firebase (precisa do secret FIREBASE_SERVICE_ACCOUNT)"
+        type: boolean
+        default: true
+  schedule:
+    - cron: "17 9 * * 1"   # segunda-feira, 09:17 UTC
+
+permissions:
+  contents: write
+
+jobs:
+  previsao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .[dev,ml,firebase]
+      - run: pytest -q
+      - name: Prever a safra atual
+        run: python scripts/06_prever_safra_atual.py | tee resumo_previsao.txt
+      - run: cat resumo_previsao.txt >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - name: Guardar previsão no repositório
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/processed/previsao_atual.parquet data/processed/previsao_atual.csv
+          git diff --cached --quiet || git commit -m "dados: previsão da safra atual"
+          git pull --rebase -q || true
+          git push
+      - name: Conferir documentos do Firebase (sem gravar)
+        run: python scripts/07_publicar_firestore.py --dry-run
+      - name: Gravar no Firebase
+        if: ${{ env.FIREBASE_SERVICE_ACCOUNT != '' && (github.event_name == 'schedule' || inputs.publicar) }}
+        run: python scripts/07_publicar_firestore.py

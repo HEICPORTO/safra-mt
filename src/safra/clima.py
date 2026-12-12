@@ -10,6 +10,7 @@ Fluxo:
 
 from __future__ import annotations
 
+import calendar
 import time
 
 import pandas as pd
@@ -179,4 +180,45 @@ def variaveis_safra(diario: pd.DataFrame) -> pd.DataFrame:
     # descarta safras com meses faltando
     completo = mensal.groupby("ano")["mes"].nunique() == len(MESES_SAFRA)
     saida = saida[completo.reindex(saida.index, fill_value=False)]
+    return saida.reset_index()
+
+
+def variaveis_safra_parcial(diario: pd.DataFrame) -> pd.DataFrame:
+    """Como `variaveis_safra`, mas aceita safras em andamento.
+
+    Só entram meses **completos** (um mês pela metade distorceria a soma de chuva). Os meses
+    que ainda não terminaram ficam vazios (NaN), assim como o total da safra e os dias
+    secos. Safras sem nenhum mês completo são descartadas.
+    """
+    d = diario[diario["data"].dt.month.isin(MESES_SAFRA)].copy()
+    d["ano"] = _ano_safra(d["data"])
+    d["mes"] = d["data"].dt.month
+
+    mensal = d.groupby(["ano", "mes"]).agg(
+        prec=("prec_mm", "sum"),
+        tmax=("tmax_c", "mean"),
+        tmin=("tmin_c", "mean"),
+        rad=("rad_mj", "mean"),
+        linhas=("prec_mm", "size"),
+    ).reset_index()
+    ano_calendario = mensal["ano"] - (mensal["mes"] >= 10).astype(int)
+    dias_do_mes = [calendar.monthrange(int(a), int(m))[1] for a, m in zip(ano_calendario, mensal["mes"])]
+    mensal = mensal[mensal["linhas"] == pd.Series(dias_do_mes, index=mensal.index)]
+    if mensal.empty:
+        return pd.DataFrame()
+
+    largo = mensal.pivot(index="ano", columns="mes")
+    saida = pd.DataFrame(index=largo.index)
+    for mes in MESES_SAFRA:
+        nome = NOME_MES[mes]
+        for variavel, sufixo in (("prec", "mm"), ("tmax", "c"), ("tmin", "c"), ("rad", "mj")):
+            coluna = f"{variavel}_{nome}_{sufixo}"
+            saida[coluna] = largo[(variavel, mes)] if (variavel, mes) in largo.columns else float("nan")
+
+    prec_cols = [f"prec_{NOME_MES[m]}_mm" for m in MESES_SAFRA]
+    saida["prec_total_mm"] = saida[prec_cols].sum(axis=1, min_count=len(prec_cols))
+
+    completas = saida["prec_total_mm"].notna()
+    secos = d.assign(seco=(d["prec_mm"] < 1).astype(int)).groupby("ano")["seco"].sum()
+    saida["dias_secos"] = secos.reindex(saida.index).where(completas)
     return saida.reset_index()

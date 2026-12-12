@@ -1,0 +1,24 @@
+rules_version = '2';
+
+// Regras do Firestore do Safra·MT.
+// - Previsões, catálogo e dados dos municípios são públicos para leitura.
+// - Ninguém escreve neles pelo site: só o pipeline (chave de serviço), que ignora estas regras.
+// - Cada produtor lê e escreve apenas o que está dentro do próprio usuário (cadastro de fazendas).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /catalogo/{doc}   { allow read: if true; allow write: if false; }
+    match /previsoes/{doc}  { allow read: if true; allow write: if false; }
+    match /municipios/{doc} { allow read: if true; allow write: if false; }
+    match /modelo/{doc}     { allow read: if true; allow write: if false; }
+    match /meta/{doc}       { allow read: if true; allow write: if false; }
+
+    // Cadastro do cliente: usuarios/{uid}/fazendas/{fazenda}/talhoes/{talhao}
+    match /usuarios/{uid}/{caminho=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Todo o resto fica fechado
+    match /{outros=**} { allow read, write: if false; }
+  }
+}

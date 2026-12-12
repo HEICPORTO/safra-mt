@@ -1,6 +1,8 @@
 name: Pipeline completo
 
-# Roda as etapas em ordem: produtividade (IBGE) -> clima (NASA POWER) -> baselines -> modelos.
+# Roda as etapas em ordem: produtividade (IBGE) -> clima (NASA POWER) -> baselines -> modelos
+# -> modelos por fase da safra. A previsão da safra atual e a gravação no Firebase ficam no
+# workflow "Atualizar previsão" (semanal).
 # Cada etapa guarda seus resultados em data/processed/ e a seguinte parte deles.
 
 on:
@@ -101,5 +103,23 @@ jobs:
       - run: pip install -e .[dev,ml]
       - run: python scripts/04_modelos.py | tee resumo_modelos.txt
       - run: cat resumo_modelos.txt >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - run: eval "$COMMIT"
+
+  fases:
+    needs: modelos
+    if: ${{ always() && needs.modelos.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .[dev,ml]
+      - run: python scripts/05_modelos_por_fase.py | tee resumo_fases.txt
+      - run: cat resumo_fases.txt >> "$GITHUB_STEP_SUMMARY"
         if: always()
       - run: eval "$COMMIT"

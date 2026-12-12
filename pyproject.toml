@@ -18,6 +18,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 ml = ["scikit-learn>=1.4", "lightgbm>=4.3", "xgboost>=2.0"]
+firebase = ["firebase-admin>=6.5"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
