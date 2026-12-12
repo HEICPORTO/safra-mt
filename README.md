@@ -1,8 +1,8 @@
 # Safra·MT
 
-Sistema de **previsão de produtividade de soja em Mato Grosso**, construído com dados abertos, custo zero ou muito baixo e crescimento por etapas. Trabalho de Conclusão de Curso de Ciência da Computação (UNEMAT).
+Sistema de **previsão de produtividade de soja no Brasil** (começou por Mato Grosso e hoje cobre todos os estados produtores), construído com dados abertos, custo zero ou muito baixo e crescimento por etapas. Trabalho de Conclusão de Curso de Ciência da Computação (UNEMAT).
 
-> **Status:** etapas 1 e 2 de 7 concluídas (produtividade do IBGE e clima da NASA POWER). O modelo, o painel web e o cadastro de fazendas ainda não existem. Veja o [roadmap](#roadmap).
+> **Status:** etapa 1 de 7 concluída (produtividade do IBGE, Brasil inteiro) e etapa 2 em andamento (clima da NASA POWER). O modelo, o painel web e o cadastro de fazendas ainda não existem. Veja o [roadmap](#roadmap).
 
 ---
 
@@ -12,7 +12,7 @@ A produtividade da soja (sacas por hectare, sc/ha) muda de safra para safra, pri
 
 ## 2. A ideia
 
-Prever a produtividade de cada **município** de Mato Grosso a cada safra, a partir de:
+Prever a produtividade de cada **município** produtor de soja do Brasil a cada safra, a partir de:
 
 - o histórico oficial de produtividade (IBGE);
 - o clima da safra (chuva, temperatura, radiação);
@@ -49,16 +49,16 @@ Ideia central: **o modelo não precisa ficar ligado o tempo todo**. Ele roda em 
 O que já foi coletado (etapa 1):
 
 - **Fonte:** IBGE, Produção Agrícola Municipal (PAM), pela API SIDRA.
-- **Recorte:** soja em grão, todos os municípios de Mato Grosso, de 1974 a 2025.
+- **Recorte:** soja em grão, todos os municípios do Brasil, de 1974 a 2025, baixados por estado em blocos de 10 anos (a API do IBGE limita cada pedido a 100 mil valores).
 - **Variáveis:** área plantada, área colhida, produção (t) e rendimento (kg/ha). A produtividade em sc/ha é kg/ha ÷ 60.
-- **Resultado:** 140 municípios com soja, dos quais 114 têm 15 safras ou mais (base para o modelo).
+- **Resultado:** 3.019 municípios com soja em 27 UFs, dos quais 2.123 têm 15 safras ou mais (base para o modelo). Maiores produtores em número de municípios com série longa: RS, PR, SP, GO e MT.
 
 Esse histórico é a **resposta que o modelo tenta prever** (a variável-alvo). Sozinho ele não basta para prever bem, porque diz *quanto* se produziu, mas não *por que* a safra foi boa ou ruim. Isso vem das próximas fontes:
 
 | Fonte | O que entrega | Etapa |
 |---|---|---|
 | IBGE PAM | produtividade histórica por município (alvo) | 1 (feita) |
-| NASA POWER (INMET e CHIRPS como reforço) | chuva, temperatura e radiação por safra, de 1982 a 2025 | 2 (feita) |
+| NASA POWER (INMET e CHIRPS como reforço) | chuva, temperatura e radiação por safra (outubro a abril), de 1982 a 2025 | 2 |
 | MODIS / Sentinel-2 | NDVI (vigor da vegetação) | 3 e 7 |
 | MapBiomas, malhas do IBGE | onde há soja, limites municipais | 3 |
 
@@ -88,7 +88,7 @@ Descartados: Streamlit Community Cloud (hiberna após 12 h sem acesso) e Supabas
 | Etapa | O que é | Estado |
 |---|---|---|
 | 1 | Coleta e limpeza do IBGE (PAM) | **concluída** |
-| 2 | Clima por município e safra (NASA POWER) | **concluída** |
+| 2 | Clima por município e safra (NASA POWER) | em andamento (rodando no Brasil inteiro) |
 | 3 | Tabela de treino e modelos de referência | a fazer |
 | 4 | Modelos de ML, validação e incerteza | a fazer |
 | 5 | Gravar previsões no Firestore | a fazer |
@@ -122,7 +122,8 @@ pytest
 
 ## 11. Limitações conhecidas
 
-- Dados do IBGE saem com atraso e o município novo (emancipado) tem série curta.
+- Dados do IBGE saem com atraso e municípios novos (emancipados) têm série curta.
+- A janela de clima (outubro a abril) é a mesma para todo o país; o ciclo da soja varia por região (Sul e Matopiba), e isso será ajustado por região na modelagem.
 - Previsão por talhão não é validada (ver seção 3).
 - Os resultados dependem da qualidade do clima e do NDVI disponíveis por safra.
 
