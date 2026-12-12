@@ -2,7 +2,7 @@
 
 Sistema de **previsão de produtividade de soja no Brasil** (começou por Mato Grosso e hoje cobre todos os estados produtores), construído com dados abertos, custo zero ou muito baixo e crescimento por etapas. Trabalho de Conclusão de Curso de Ciência da Computação (UNEMAT).
 
-> **Status:** etapas 1, 2 e 3 de 7 concluídas (produtividade do IBGE, clima da NASA POWER e modelos de referência). Os modelos de aprendizado de máquina, o painel web e o cadastro de fazendas ainda não existem. Veja o [roadmap](#roadmap).
+> **Status:** etapas 1 a 4 de 7 concluídas (produtividade do IBGE, clima da NASA POWER, modelos de referência e modelos de aprendizado de máquina). O banco de previsões, o painel web e o cadastro de fazendas ainda não existem. Veja o [roadmap](#roadmap).
 
 ---
 
@@ -90,7 +90,7 @@ Descartados: Streamlit Community Cloud (hiberna após 12 h sem acesso) e Supabas
 | 1 | Coleta e limpeza do IBGE (PAM) | **concluída** |
 | 2 | Clima por município e safra (NASA POWER) | **concluída** (2.647 municípios) |
 | 3 | Tabela de treino e modelos de referência | **concluída** |
-| 4 | Modelos de ML, validação e incerteza | a fazer |
+| 4 | Modelos de ML, validação e incerteza | **concluída** |
 | 5 | Gravar previsões no Firestore | a fazer |
 | 6 | Painel web, login e cadastro de fazendas | a fazer |
 | 7 | NDVI por talhão | a fazer |
@@ -107,14 +107,33 @@ Teste nas safras de 2010 a 2025, 33.338 previsões, cada uma usando só os anos 
 
 A tendência linear é a régua a bater. O erro é maior no Sul (RS ~11 sc/ha), onde as secas derrubam a safra, e menor em MT (~4 sc/ha). Isso indica onde o clima tem mais a explicar.
 
+### Resultado dos modelos de aprendizado de máquina (etapa 4)
+
+Mesmo teste (safras de 2010 a 2025, 33.338 previsões, sempre treinando só com o passado):
+
+| Modelo | Erro médio (MAE) | R² |
+|---|---|---|
+| Tendência linear (referência) | 7,8 sc/ha | 0,14 |
+| Ridge | 6,8 sc/ha | 0,37 |
+| Random Forest | 6,6 sc/ha | 0,38 |
+| LightGBM | 6,4 sc/ha | 0,42 |
+| XGBoost | 6,4 sc/ha | 0,43 |
+| **Conjunto (média dos quatro)** | **6,4 sc/ha** | **0,43** |
+
+O conjunto reduz o erro em **18,6%** em relação à tendência linear e triplica o R². Em Mato Grosso o erro cai para cerca de 3,5 sc/ha; no Rio Grande do Sul, de 11,6 para 8,1 sc/ha.
+
+Como funciona: o modelo prevê o **desvio em relação à tendência** de cada município (o clima explica o que a tendência não explica). As variáveis são clima por mês (chuva, temperaturas, radiação), anomalias do clima em relação às safras anteriores do próprio município, posição geográfica e as próprias tendências. Que mais pesa: temperatura máxima de fevereiro, chuva e radiação de dezembro (enchimento de grãos e início do ciclo).
+
+**Incerteza:** o painel mostrará uma faixa e não um número só. O intervalo de 80% é calibrado com os erros das safras anteriores (conformal): nos testes, a safra real ficou dentro dele em 78% dos casos, com largura média de 19 sc/ha.
+
 ## 9. Estrutura do repositório
 
 ```
 safra-mt/
 ├─ .devcontainer/        ambiente do Codespaces
 ├─ .github/workflows/    pipeline.yml (tudo em ordem) e as etapas separadas
-├─ src/safra/            código Python (config, pam, clima, modelo)
-├─ scripts/              um script por etapa (01 IBGE, 02 clima, 03 baselines)
+├─ src/safra/            código Python (config, pam, clima, modelo, aprendizado)
+├─ scripts/              um script por etapa (01 IBGE, 02 clima, 03 baselines, 04 modelos)
 ├─ tests/                testes automáticos
 ├─ notebooks/            análises exploratórias
 ├─ docs/                 decisões do projeto
@@ -123,7 +142,7 @@ safra-mt/
 
 ## 10. Como rodar
 
-**Sem instalar nada:** em **Actions**, escolha **Pipeline completo** e clique em **Run workflow**. Ele baixa o IBGE, baixa o clima e calcula os baselines; os resultados aparecem em `data/processed/`.
+**Sem instalar nada:** em **Actions**, escolha **Pipeline completo** e clique em **Run workflow**. Ele baixa o IBGE, baixa o clima, calcula os baselines e treina os modelos; os resultados aparecem em `data/processed/`.
 
 **No Codespaces:** em **Code → Codespaces → Create codespace on main**; depois, no terminal:
 
@@ -131,6 +150,7 @@ safra-mt/
 python scripts/01_baixar_pam.py
 python scripts/02_baixar_clima.py
 python scripts/03_baselines.py
+python scripts/04_modelos.py
 pytest
 ```
 

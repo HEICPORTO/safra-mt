@@ -83,12 +83,18 @@ def avaliar_baselines(base: pd.DataFrame, ano_inicio_teste: int = 2010) -> pd.Da
 BASELINES = ["media_historica", "media_5_safras", "tendencia_linear"]
 
 
-def metricas(previsoes: pd.DataFrame, por: str | None = None) -> pd.DataFrame:
-    """MAE, RMSE, MAPE e R² de cada baseline (geral, ou agrupado por `por`)."""
+def metricas(
+    previsoes: pd.DataFrame, por: str | None = None, colunas: list[str] | None = None
+) -> pd.DataFrame:
+    """MAE, RMSE, MAPE e R² de cada coluna de previsão (geral, ou agrupado por `por`).
+
+    Por padrão avalia os baselines; passe `colunas` para avaliar outras previsões.
+    """
+    nomes = colunas or BASELINES
 
     def calcular(df: pd.DataFrame) -> pd.DataFrame:
         linhas = []
-        for nome in BASELINES:
+        for nome in nomes:
             erro = df[nome] - df["real"]
             ss_res = float((erro**2).sum())
             ss_tot = float(((df["real"] - df["real"].mean()) ** 2).sum())

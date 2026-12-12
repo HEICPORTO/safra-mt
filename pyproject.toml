@@ -5,10 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "safra-mt"
 version = "0.1.0"
-description = "Previsão de produtividade de soja por município de Mato Grosso (TCC, Ciência da Computação, UNEMAT)"
+description = "Previsão de produtividade de soja por município do Brasil (TCC, Ciência da Computação, UNEMAT)"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
+    "numpy>=1.26",
     "pandas>=2.0",
     "pyarrow>=14",
     "requests>=2.31",
@@ -16,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+ml = ["scikit-learn>=1.4", "lightgbm>=4.3", "xgboost>=2.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
