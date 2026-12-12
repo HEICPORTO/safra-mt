@@ -2,7 +2,7 @@
 
 Sistema de **previsão de produtividade de soja no Brasil** (começou por Mato Grosso e hoje cobre todos os estados produtores), construído com dados abertos, custo zero ou muito baixo e crescimento por etapas. Trabalho de Conclusão de Curso de Ciência da Computação (UNEMAT).
 
-> **Status:** etapa 1 de 7 concluída (produtividade do IBGE, Brasil inteiro) e etapa 2 em andamento (clima da NASA POWER). O modelo, o painel web e o cadastro de fazendas ainda não existem. Veja o [roadmap](#roadmap).
+> **Status:** etapas 1, 2 e 3 de 7 concluídas (produtividade do IBGE, clima da NASA POWER e modelos de referência). Os modelos de aprendizado de máquina, o painel web e o cadastro de fazendas ainda não existem. Veja o [roadmap](#roadmap).
 
 ---
 
@@ -88,35 +88,49 @@ Descartados: Streamlit Community Cloud (hiberna após 12 h sem acesso) e Supabas
 | Etapa | O que é | Estado |
 |---|---|---|
 | 1 | Coleta e limpeza do IBGE (PAM) | **concluída** |
-| 2 | Clima por município e safra (NASA POWER) | em andamento (rodando no Brasil inteiro) |
-| 3 | Tabela de treino e modelos de referência | a fazer |
+| 2 | Clima por município e safra (NASA POWER) | **concluída** (2.647 municípios) |
+| 3 | Tabela de treino e modelos de referência | **concluída** |
 | 4 | Modelos de ML, validação e incerteza | a fazer |
 | 5 | Gravar previsões no Firestore | a fazer |
 | 6 | Painel web, login e cadastro de fazendas | a fazer |
 | 7 | NDVI por talhão | a fazer |
+
+### Resultado dos modelos de referência (etapa 3)
+
+Teste nas safras de 2010 a 2025, 33.338 previsões, cada uma usando só os anos anteriores:
+
+| Referência | Erro médio (MAE) | R² |
+|---|---|---|
+| Média de todas as safras anteriores | 13,1 sc/ha | -0,77 |
+| Média das últimas 5 safras | 8,0 sc/ha | 0,12 |
+| **Tendência linear** | **7,8 sc/ha** | **0,14** |
+
+A tendência linear é a régua a bater. O erro é maior no Sul (RS ~11 sc/ha), onde as secas derrubam a safra, e menor em MT (~4 sc/ha). Isso indica onde o clima tem mais a explicar.
 
 ## 9. Estrutura do repositório
 
 ```
 safra-mt/
 ├─ .devcontainer/        ambiente do Codespaces
-├─ .github/workflows/    coleta agendada (coleta-pam.yml)
-├─ src/safra/            código Python (config.py, pam.py)
-├─ scripts/              scripts de cada etapa (01_baixar_pam.py)
+├─ .github/workflows/    pipeline.yml (tudo em ordem) e as etapas separadas
+├─ src/safra/            código Python (config, pam, clima, modelo)
+├─ scripts/              um script por etapa (01 IBGE, 02 clima, 03 baselines)
 ├─ tests/                testes automáticos
 ├─ notebooks/            análises exploratórias
 ├─ docs/                 decisões do projeto
-└─ data/                 dados locais (raw, processed, external; fora do Git)
+└─ data/processed/       resultados de cada etapa (guardados no Git pelo pipeline)
 ```
 
 ## 10. Como rodar
 
-**Sem instalar nada:** em **Actions**, escolha **Coleta PAM (IBGE)** e clique em **Run workflow**. Ao final, baixe os arquivos em *Artifacts*. O fluxo também roda sozinho todo dia 1 do mês.
+**Sem instalar nada:** em **Actions**, escolha **Pipeline completo** e clique em **Run workflow**. Ele baixa o IBGE, baixa o clima e calcula os baselines; os resultados aparecem em `data/processed/`.
 
 **No Codespaces:** em **Code → Codespaces → Create codespace on main**; depois, no terminal:
 
 ```bash
 python scripts/01_baixar_pam.py
+python scripts/02_baixar_clima.py
+python scripts/03_baselines.py
 pytest
 ```
 
