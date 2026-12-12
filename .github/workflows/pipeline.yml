@@ -1,0 +1,87 @@
+name: Pipeline completo
+
+# Roda as etapas em ordem: produtividade (IBGE) -> clima (NASA POWER) -> baselines.
+# Cada etapa guarda seus resultados em data/processed/ e a seguinte parte deles.
+
+on:
+  workflow_dispatch:
+    inputs:
+      refazer_pam:
+        description: "Baixar o IBGE de novo (18 min). Desmarque para reaproveitar o já guardado."
+        type: boolean
+        default: true
+      refazer_clima:
+        description: "Baixar o clima de novo (até 1h20). Desmarque para reaproveitar o já guardado."
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  COMMIT: |
+    git config user.name "github-actions[bot]"
+    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+    git add data/processed/*.parquet data/processed/*.csv
+    git diff --cached --quiet || git commit -m "dados: atualização automática ($GITHUB_JOB)"
+    git pull --rebase -q || true
+    git push
+
+jobs:
+  pam:
+    if: ${{ inputs.refazer_pam }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .[dev]
+      - run: pytest -q
+      - run: python scripts/01_baixar_pam.py | tee resumo_pam.txt
+      - run: cat resumo_pam.txt >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - run: eval "$COMMIT"
+
+  clima:
+    needs: pam
+    if: ${{ always() && inputs.refazer_clima && (needs.pam.result == 'success' || needs.pam.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .[dev]
+      - name: Guardar clima já baixado (retomar se cair)
+        uses: actions/cache@v4
+        with:
+          path: data/raw/clima
+          key: clima-raw-${{ github.run_id }}
+          restore-keys: clima-raw-
+      - run: python scripts/02_baixar_clima.py | tee resumo_clima.txt
+      - run: cat resumo_clima.txt >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - run: eval "$COMMIT"
+
+  baselines:
+    needs: clima
+    if: ${{ always() && (needs.clima.result == 'success' || needs.clima.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .[dev]
+      - run: python scripts/03_baselines.py | tee resumo_baselines.txt
+      - run: cat resumo_baselines.txt >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - run: eval "$COMMIT"

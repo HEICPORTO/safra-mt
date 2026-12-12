@@ -233,6 +233,8 @@ venv/
 # Dados: os brutos e processados não vão para o Git (são reproduzidos pelos scripts)
 data/raw/*
 data/processed/*
+!data/processed/*.parquet
+!data/processed/*.csv
 data/external/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep

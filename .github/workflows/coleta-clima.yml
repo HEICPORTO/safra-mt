@@ -6,6 +6,8 @@ on:
 jobs:
   clima:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
@@ -22,8 +24,6 @@ jobs:
           path: data/raw/clima
           key: clima-raw-${{ github.run_id }}
           restore-keys: clima-raw-
-      - name: Baixar produtividade (IBGE)
-        run: python scripts/01_baixar_pam.py > /dev/null
       - name: Baixar clima (NASA POWER)
         run: python scripts/02_baixar_clima.py | tee resumo_clima.txt
       - name: Resumo na página da execução
@@ -32,6 +32,15 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           cat resumo_clima.txt >> "$GITHUB_STEP_SUMMARY" || true
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Guardar resultados no repositório
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/processed/*.parquet data/processed/*.csv
+          git diff --cached --quiet || git commit -m "dados: atualização automática ($GITHUB_WORKFLOW)"
+          git pull --rebase -q || true
+          git push
       - uses: actions/upload-artifact@v4
         if: always()
         with:
