@@ -6,7 +6,7 @@ on:
 jobs:
   clima:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -16,6 +16,12 @@ jobs:
         run: pip install -e .[dev]
       - name: Testes
         run: pytest -q
+      - name: Guardar clima já baixado (retomar se cair)
+        uses: actions/cache@v4
+        with:
+          path: data/raw/clima
+          key: clima-raw-${{ github.run_id }}
+          restore-keys: clima-raw-
       - name: Baixar produtividade (IBGE)
         run: python scripts/01_baixar_pam.py > /dev/null
       - name: Baixar clima (NASA POWER)
@@ -29,9 +35,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dados-clima-mt
+          name: dados-clima-br
           path: |
-            data/processed/clima_safra_mt.parquet
+            data/processed/clima_safra_br.parquet
             data/processed/centros_municipios.csv
-            data/processed/pam_soja_mt.parquet
+            data/processed/pam_soja_br.parquet
             resumo_clima.txt

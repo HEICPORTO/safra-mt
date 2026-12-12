@@ -3,8 +3,9 @@
 Fluxo:
     1. baixar a malha dos municípios de MT (IBGE) e calcular o centro de cada um
     2. baixar o clima diário de cada centro (NASA POWER, 1981 em diante)
-    3. resumir por safra: a safra do ano Y cobre de outubro (Y-1) a março (Y),
-       que é a janela de plantio, desenvolvimento e enchimento de grãos da soja.
+    3. resumir por safra: a safra do ano Y cobre de outubro (Y-1) a abril (Y),
+       a janela de plantio, desenvolvimento e enchimento de grãos da soja no Brasil
+       (no Centro-Sul o ciclo termina antes; no Sul e no Matopiba vai até abril/maio).
 """
 
 from __future__ import annotations
@@ -31,9 +32,9 @@ PARAMETROS = {
 }
 SEM_DADO = -999
 
-# Meses da safra, na ordem do ciclo (outubro do ano anterior até março)
-MESES_SAFRA = [10, 11, 12, 1, 2, 3]
-NOME_MES = {10: "out", 11: "nov", 12: "dez", 1: "jan", 2: "fev", 3: "mar"}
+# Meses da safra, na ordem do ciclo (outubro do ano anterior até abril)
+MESES_SAFRA = [10, 11, 12, 1, 2, 3, 4]
+NOME_MES = {10: "out", 11: "nov", 12: "dez", 1: "jan", 2: "fev", 3: "mar", 4: "abr"}
 
 ANO_INICIO = 1981  # início da série diária da NASA POWER
 
@@ -88,7 +89,7 @@ def centros_municipios(geojson: dict) -> pd.DataFrame:
     return pd.DataFrame(linhas)
 
 
-def baixar_malha(uf: int = config.UF_MT, tentativas: int = 3) -> dict:
+def baixar_malha(uf: int, tentativas: int = 3) -> dict:
     url = MALHA_URL.format(uf=uf)
     ultimo_erro = None
     for i in range(tentativas):
@@ -137,14 +138,14 @@ def clima_diario(resposta: dict) -> pd.DataFrame:
 
 # ------------------------------------------------------------- por safra
 def _ano_safra(data: pd.Series) -> pd.Series:
-    """Safra do ano Y: outubro a dezembro de Y-1 e janeiro a março de Y."""
+    """Safra do ano Y: outubro a dezembro de Y-1 e janeiro a abril de Y."""
     return data.dt.year + (data.dt.month >= 10).astype(int)
 
 
 def variaveis_safra(diario: pd.DataFrame) -> pd.DataFrame:
     """Resume o clima diário de um município em uma linha por safra.
 
-    Colunas: ano, prec_total_mm, dias_secos, e por mês (out..mar):
+    Colunas: ano, prec_total_mm, dias_secos, e por mês (out..abr):
     prec_<mes>_mm, tmax_<mes>_c, tmin_<mes>_c, rad_<mes>_mj.
     Safras incompletas (faltando algum mês da janela) são descartadas.
     """

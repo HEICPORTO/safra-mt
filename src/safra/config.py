@@ -9,8 +9,22 @@ BRUTOS = DADOS / "raw"
 PROCESSADOS = DADOS / "processed"
 EXTERNOS = DADOS / "external"
 
-# IBGE: código da UF Mato Grosso
+# IBGE: código da UF Mato Grosso (o projeto começou por ele)
 UF_MT = 51
+
+# Todas as UFs do Brasil: código IBGE -> sigla
+UFS = {
+    11: "RO", 12: "AC", 13: "AM", 14: "RR", 15: "PA", 16: "AP", 17: "TO",
+    21: "MA", 22: "PI", 23: "CE", 24: "RN", 25: "PB", 26: "PE", 27: "AL", 28: "SE", 29: "BA",
+    31: "MG", 32: "ES", 33: "RJ", 35: "SP",
+    41: "PR", 42: "SC", 43: "RS",
+    50: "MS", 51: "MT", 52: "GO", 53: "DF",
+}
+
+# A API do SIDRA recusa pedidos com mais de 100 mil valores. Por isso o download
+# é feito por UF e em blocos de anos.
+ANO_PAM_INICIO = 1974
+ANOS_POR_BLOCO = 10
 
 # Soja: kg por saca
 KG_POR_SACA = 60
@@ -19,9 +33,9 @@ KG_POR_SACA = 60
 # Duas tabelas cobrem a série completa. Códigos conferidos na API em 07/12/2026.
 SIDRA_BASE = "https://apisidra.ibge.gov.br/values"
 TABELAS_PAM = [
-    # tabela, classificação, código da soja (em grão), período coberto
-    {"tabela": 1612, "classificacao": 81, "produto": 2713, "periodo": "1974-2017"},
-    {"tabela": 5457, "classificacao": 782, "produto": 40124, "periodo": "2018-"},
+    # A tabela 5457 já traz a série completa (1974 em diante). A 1612, usada no início,
+    # devolvia exatamente os mesmos números, então foi retirada.
+    {"tabela": 5457, "classificacao": 782, "produto": 40124, "periodo": "1974-"},
 ]
 
 # Variáveis do SIDRA usadas

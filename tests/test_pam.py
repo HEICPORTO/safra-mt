@@ -82,6 +82,7 @@ def test_cobertura_marca_serie_longa():
         {
             "cod_municipio": ["1"] * len(anos),
             "municipio": ["A"] * len(anos),
+            "uf": ["MT"] * len(anos),
             "ano": anos,
             "area_colhida_ha": [100.0] * len(anos),
         }
@@ -90,10 +91,24 @@ def test_cobertura_marca_serie_longa():
     assert bool(cobertura.loc[0, "tem_serie_longa"]) is True
 
 
-def test_url_tem_municipios_de_mt_e_as_quatro_variaveis():
-    url = pam.montar_url(5457, 782, 40124)
+def test_url_tem_a_uf_as_variaveis_e_os_anos():
+    url = pam.montar_url(5457, 782, 40124, uf=31, anos=[1974, 1975])
     assert "/t/5457/" in url
-    assert "in%20n3%2051" in url
+    assert "in%20n3%2031" in url
     assert "/v/8331,216,214,112/" in url
-    assert "/v/109,216,214,112/" in pam.montar_url(1612, 81, 2713)
+    assert "/p/1974,1975/" in url
     assert url.endswith("/c782/40124")
+    assert "/v/109,216,214,112/" in pam.montar_url(1612, 81, 2713)
+    assert "/p/all/" in pam.montar_url(1612, 81, 2713)
+
+
+def test_blocos_de_anos_cobrem_o_intervalo_sem_repetir():
+    blocos = pam.blocos_de_anos(1974, 2025, tamanho=10)
+    assert blocos[0][0] == 1974 and blocos[-1][-1] == 2025
+    assert sum(len(b) for b in blocos) == 2025 - 1974 + 1
+    assert all(len(b) <= 10 for b in blocos)
+
+
+def test_limpar_acrescenta_uf():
+    df = pam.limpar(resposta_simulada(), 5457)
+    assert (df["cod_uf"] == 51).all() and (df["uf"] == "MT").all()

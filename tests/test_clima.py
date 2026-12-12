@@ -63,7 +63,7 @@ def test_variaveis_safra_janela_e_total():
     # 2018-01-01..2020-12-31: safra 2019 e 2020 estão completas; 2018 e 2021 não
     assert list(safra["ano"]) == [2019, 2020]
     linha = safra[safra["ano"] == 2019].iloc[0]
-    # outubro a março = 182 dias a 5 mm = 910, menos 1 dia sem dado (28/10/2018) = 905
-    assert round(linha["prec_total_mm"]) == 905
+    # outubro a abril = 212 dias a 5 mm = 1060, menos 1 dia sem dado (28/10/2018) = 1055
+    assert round(linha["prec_total_mm"]) == 1055
     assert linha["dias_secos"] == 0
-    assert "prec_out_mm" in safra.columns and "rad_mar_mj" in safra.columns
+    assert "prec_out_mm" in safra.columns and "rad_abr_mj" in safra.columns

@@ -1,10 +1,14 @@
-"""Etapa 2: baixa o clima (NASA POWER) dos municípios de MT e resume por safra.
+"""Etapa 2: baixa o clima (NASA POWER) dos municípios com soja e resume por safra.
 
 Pré-requisito: scripts/01_baixar_pam.py já rodou (usa a lista de municípios com soja).
 
+Uso:
+    python scripts/02_baixar_clima.py            # todos os municípios com 5+ safras
+    python scripts/02_baixar_clima.py MT GO      # só estas UFs
+
 Saídas em data/processed/:
     centros_municipios.csv   centro (lat, lon) de cada município
-    clima_safra_mt.parquet   uma linha por município e safra, com as variáveis de clima
+    clima_safra_br.parquet   uma linha por município e safra, com as variáveis de clima
 """
 
 from __future__ import annotations
@@ -17,11 +21,12 @@ import pandas as pd
 
 from safra import clima, config
 
-ARQ_PAM = config.PROCESSADOS / "pam_soja_mt.parquet"
+ARQ_PAM = config.PROCESSADOS / "pam_soja_br.parquet"
 PASTA_BRUTOS = config.BRUTOS / "clima"
+MINIMO_SAFRAS = 5  # município com menos safras que isso não entra no modelo
 
 
-def main() -> int:
+def main(argv: list[str]) -> int:
     if not ARQ_PAM.exists():
         print("Rode antes: python scripts/01_baixar_pam.py", file=sys.stderr)
         return 1
@@ -29,15 +34,26 @@ def main() -> int:
     PASTA_BRUTOS.mkdir(parents=True, exist_ok=True)
     config.PROCESSADOS.mkdir(parents=True, exist_ok=True)
 
-    municipios_soja = set(pd.read_parquet(ARQ_PAM)["cod_municipio"].astype(str))
-    print(f"Municípios com soja no IBGE: {len(municipios_soja)}")
+    pam = pd.read_parquet(ARQ_PAM)
+    safras = pam.groupby("cod_municipio")["ano"].nunique()
+    alvo = set(safras[safras >= MINIMO_SAFRAS].index.astype(str))
+    if argv:
+        siglas = {s.upper() for s in argv}
+        alvo &= set(pam.loc[pam["uf"].isin(siglas), "cod_municipio"].astype(str))
+    print(f"Municípios com {MINIMO_SAFRAS}+ safras de soja: {len(alvo)}")
 
-    print("Baixando a malha municipal (IBGE)...")
-    centros = clima.centros_municipios(clima.baixar_malha())
-    centros = centros[centros["cod_municipio"].isin(municipios_soja)].reset_index(drop=True)
-    faltando = municipios_soja - set(centros["cod_municipio"])
-    if faltando:
-        print(f"Aviso: {len(faltando)} municípios sem geometria na malha: {sorted(faltando)[:5]}...")
+    # Centros: uma malha por UF
+    cods_uf = sorted({int(c[:2]) for c in alvo})
+    centros_lista = []
+    for cod_uf in cods_uf:
+        malha = clima.baixar_malha(cod_uf)
+        centros_lista.append(clima.centros_municipios(malha))
+        time.sleep(0.5)
+    centros = pd.concat(centros_lista, ignore_index=True)
+    centros = centros[centros["cod_municipio"].isin(alvo)].reset_index(drop=True)
+    sem_geo = alvo - set(centros["cod_municipio"])
+    if sem_geo:
+        print(f"Aviso: {len(sem_geo)} municípios sem geometria na malha: {sorted(sem_geo)[:5]}...")
     centros.to_csv(config.PROCESSADOS / "centros_municipios.csv", index=False)
     print(f"Centros calculados: {len(centros)}")
 
@@ -45,6 +61,7 @@ def main() -> int:
     inicio, fim = f"{clima.ANO_INICIO}0101", f"{ano_fim}1231"
 
     partes, falhas = [], []
+    t0 = time.time()
     for i, linha in centros.iterrows():
         cod = linha["cod_municipio"]
         arq = PASTA_BRUTOS / f"power_{cod}.json"
@@ -60,15 +77,15 @@ def main() -> int:
             partes.append(safra)
         except Exception as erro:  # noqa: BLE001 - segue para o próximo município
             falhas.append((cod, str(erro)[:120]))
-        if (i + 1) % 10 == 0:
-            print(f"  {i + 1}/{len(centros)} municípios")
+        if (i + 1) % 50 == 0:
+            print(f"  {i + 1}/{len(centros)} municípios ({(time.time() - t0) / 60:.0f} min)", flush=True)
 
     if not partes:
         print("Nenhum município baixado.", file=sys.stderr)
         return 1
 
     final = pd.concat(partes, ignore_index=True)
-    final.to_parquet(config.PROCESSADOS / "clima_safra_mt.parquet", index=False)
+    final.to_parquet(config.PROCESSADOS / "clima_safra_br.parquet", index=False)
 
     print("\n=== RESUMO ===")
     print(f"Municípios com clima: {final['cod_municipio'].nunique()}")
@@ -83,4 +100,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
