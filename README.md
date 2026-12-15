@@ -1,4 +1,4 @@
-# Safra·MT
+# Safra Brasil
 
 Sistema de **previsão de produtividade de soja no Brasil** (começou por Mato Grosso e hoje cobre todos os estados produtores), construído com dados abertos, custo zero ou muito baixo e crescimento por etapas. Trabalho de Conclusão de Curso de Ciência da Computação (UNEMAT).
 
