@@ -76,19 +76,26 @@ footer{color:var(--mut);font-size:13px;padding:10px 24px 30px;max-width:1400px;m
 <div id="tip"></div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-
-const app = initializeApp({
-  apiKey: "AIzaSyA7jndL5oN2-scdbg8gsgtAcGTM10HJXLU",
-  authDomain: "safra-mt.firebaseapp.com",
-  projectId: "safra-mt",
-  storageBucket: "safra-mt.firebasestorage.app",
-  messagingSenderId: "615987738959",
-  appId: "1:615987738959:web:39da1a968235683de22d3a"
-});
-const db = getFirestore(app);
-const get = async p => (await getDoc(doc(db, p))).data();
+try {
+const BASE = "https://firestore.googleapis.com/v1/projects/safra-mt/databases/(default)/documents/";
+const KEY = "AIzaSyA7jndL5oN2-scdbg8gsgtAcGTM10HJXLU";
+// converte o formato de valores do Firestore em objetos normais
+function val(v) {
+  if ("stringValue" in v) return v.stringValue;
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return v.doubleValue;
+  if ("booleanValue" in v) return v.booleanValue;
+  if ("nullValue" in v) return null;
+  if ("arrayValue" in v) return (v.arrayValue.values || []).map(val);
+  if ("mapValue" in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, val(x)]));
+  return null;
+}
+const get = async p => {
+  const r = await fetch(BASE + p + "?key=" + KEY);
+  if (!r.ok) throw new Error("Firestore " + r.status + " em " + p);
+  return val({ mapValue: await r.json() });
+};
+const lj = x => typeof x === "string" ? JSON.parse(x) : x;
 const $ = id => document.getElementById(id);
 
 let cat = {}, prev = {}, desemp = null, safra = null, pts = [], sel = null;
@@ -96,7 +103,7 @@ let cat = {}, prev = {}, desemp = null, safra = null, pts = [], sel = null;
 const [catDoc, meta, desDoc] = await Promise.all([get("catalogo/municipios"), get("meta/atualizacao"), get("modelo/desempenho")]);
 cat = JSON.parse(catDoc.dados_json);
 desemp = JSON.parse(desDoc.fases_json);
-const safras = JSON.parse(meta.safras).sort();
+const safras = lj(meta.safras).map(Number).sort();
 $("upd").textContent = "atualizado " + meta.atualizado_em.slice(0, 10);
 $("safra").innerHTML = safras.map(s => `<option value="${s}">Safra ${s - 1}/${String(s).slice(2)}</option>`).join("");
 $("safra").value = safras[safras.length - 1];
@@ -203,6 +210,7 @@ function grafico(h, pr) {
 }
 
 await carregarSafra(+$("safra").value);
+} catch (e) { document.getElementById("fase").textContent = "erro: " + e.message; console.error(e); }
 </script>
 </body>
 </html>
