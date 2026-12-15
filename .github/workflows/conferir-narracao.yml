@@ -1,0 +1,36 @@
+name: Conferir narração
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: narracao
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q faster-whisper
+      - name: Transcrever
+        run: |
+          python - <<'PY'
+          import glob, json
+          from faster_whisper import WhisperModel
+          m = WhisperModel("small", device="cpu", compute_type="int8")
+          out = {}
+          for f in sorted(glob.glob("*.m4a")):
+              segs, _ = m.transcribe(f, language="pt", beam_size=1)
+              out[f[:-4]] = " ".join(s.text.strip() for s in segs)
+              print(f, out[f[:-4]][:80], flush=True)
+          json.dump(out, open("transcricao.json", "w"), ensure_ascii=False, indent=1)
+          PY
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add transcricao.json && git commit -qm "transcrição da narração" && git push origin HEAD:narracao
