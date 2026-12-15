@@ -73,6 +73,26 @@ footer{color:var(--mut);font-size:13px;padding:10px 24px 34px;max-width:1440px;m
  .comp b{font-size:14px}
  .logo small{display:block;margin:0}
 }
+
+/* ---- login */
+.eu{display:flex;align-items:center;gap:8px}
+.eu .av{width:32px;height:32px;border-radius:50%;background:var(--lime);color:#0a120e;font:800 14px 'Bricolage Grotesque';display:grid;place-items:center}
+.eu small{color:var(--mut);font-size:13px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{background:var(--lime);color:#0a120e;border:0;font-weight:600;border-radius:10px;padding:9px 16px}
+.btn:hover{filter:brightness(1.08)}
+#login{position:fixed;inset:0;background:#000a;backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+#login.on{display:flex}
+#login .box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;width:100%;max-width:380px}
+#login h2{font-size:22px;margin-bottom:4px}
+#login .abas{display:flex;gap:6px;margin:12px 0}
+#login .abas button{flex:1;padding:8px}
+#login .abas button.on{background:var(--lime);color:#0a120e;border-color:var(--lime);font-weight:600}
+#login label{display:block;font-size:13px;color:var(--mut);margin-top:10px}
+#login input{width:100%;margin-top:4px}
+#login .btn{width:100%;margin-top:16px;padding:11px}
+#login .msg{margin-top:10px;font-size:13px;min-height:18px}
+#login .msg.e{color:var(--red)}#login .msg.o{color:var(--lime)}
+#login .peq{background:none;border:0;color:var(--mut);font-size:13px;padding:8px 0 0;text-decoration:underline;width:auto}
 </style>
 </head>
 <body>
@@ -82,6 +102,7 @@ footer{color:var(--mut);font-size:13px;padding:10px 24px 34px;max-width:1440px;m
     <select id="safra"></select>
     <span class="pill" id="fase">carregando…</span>
     <span class="mono" style="color:var(--mut);font-size:12px" id="upd"></span>
+    <span id="conta"><button class="btn" id="bEntrar">Entrar</button></span>
   </div>
 </header>
 <main>
@@ -113,6 +134,20 @@ footer{color:var(--mut);font-size:13px;padding:10px 24px 34px;max-width:1440px;m
 </main>
 <footer>Dados: IBGE (PAM) e NASA POWER. Modelo: tendência + clima da safra (Ridge, Random Forest, XGBoost, LightGBM). O intervalo mostrado cobre cerca de 80% dos casos no teste 2010–2025. Projeto de TCC — Ciência da Computação, UNEMAT.</footer>
 <div id="tip"></div>
+<div id="login"><div class="box">
+  <h2 id="lt">Entrar no Safra Brasil</h2>
+  <p class="nota" style="margin:0">Seu cadastro fica salvo e só você acessa os seus dados.</p>
+  <div class="abas"><button id="aE" class="on" type="button">Entrar</button><button id="aC" type="button">Criar conta</button></div>
+  <form id="fl" autocomplete="on">
+    <div id="gNome" style="display:none"><label>Seu nome<input id="lNome" autocomplete="name" placeholder="Ex.: Maria Souza"></label></div>
+    <label>E-mail<input id="lMail" type="email" autocomplete="email" required placeholder="voce@email.com"></label>
+    <label>Senha<input id="lSen" type="password" autocomplete="current-password" required minlength="6" placeholder="mínimo 6 caracteres"></label>
+    <button class="btn" id="lOk" type="submit">Entrar</button>
+    <div class="msg" id="lMsg"></div>
+    <button class="peq" id="lEsq" type="button">Esqueci minha senha</button>
+    <button class="peq" id="lFechar" type="button" style="float:right">Fechar</button>
+  </form>
+</div></div>
 
 <script type="module">
 try {
@@ -563,6 +598,122 @@ await carregarSafra(+$("safra").value);
 reset();
 try { m3 = await iniciar3D(); if (m3) { m3.atualizar(); modoMapa("3d"); m3.resetar(true); } } catch (e) { console.warn("3D indisponível, usando 2D", e); m3 = null; }
 } catch (e) { document.getElementById("fase").textContent = "erro: " + e.message; console.error(e); }
+</script>
+<script type="module">
+// ---- Login de usuários (Firebase Authentication via REST: não depende do SDK, que o Brave costuma bloquear)
+const KEY = "AIzaSyA7jndL5oN2-scdbg8gsgtAcGTM10HJXLU";   // chave pública do app web (não é segredo)
+const PROJ = "safra-mt";
+const AUTH = "https://identitytoolkit.googleapis.com/v1/accounts:";
+const FS = `https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/`;
+const $ = id => document.getElementById(id);
+const ERROS = {
+  EMAIL_EXISTS: "Esse e-mail já tem conta. Use a aba Entrar.",
+  INVALID_LOGIN_CREDENTIALS: "E-mail ou senha incorretos.",
+  INVALID_PASSWORD: "E-mail ou senha incorretos.",
+  EMAIL_NOT_FOUND: "Não existe conta com esse e-mail.",
+  INVALID_EMAIL: "E-mail inválido.",
+  MISSING_PASSWORD: "Digite a senha.",
+  TOO_MANY_ATTEMPTS_TRY_LATER: "Muitas tentativas. Espere alguns minutos.",
+  OPERATION_NOT_ALLOWED: "Login por e-mail ainda não foi ativado no Firebase.",
+  USER_DISABLED: "Conta desativada."
+};
+const traduz = m => { m = String(m || ""); if (m.startsWith("WEAK_PASSWORD")) return "Senha fraca: use pelo menos 6 caracteres."; return ERROS[m.split(" ")[0]] || "Erro: " + m; };
+async function api(rota, corpo) {
+  const r = await fetch(AUTH + rota + "?key=" + KEY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(traduz(j.error && j.error.message));
+  return j;
+}
+// sessão guardada no navegador
+let sess = null;
+try { sess = JSON.parse(localStorage.getItem("safra_sess") || "null"); } catch (e) {}
+const salvar = () => { try { sess ? localStorage.setItem("safra_sess", JSON.stringify(sess)) : localStorage.removeItem("safra_sess"); } catch (e) {} };
+function definir(j, nome) {
+  sess = { uid: j.localId, email: j.email, nome: nome || (sess && sess.nome) || "", idToken: j.idToken, refresh: j.refreshToken, exp: Date.now() + (Number(j.expiresIn) - 60) * 1000 };
+  salvar();
+}
+async function token() {            // devolve um idToken válido (renova se preciso)
+  if (!sess) return null;
+  if (Date.now() < sess.exp) return sess.idToken;
+  const r = await fetch("https://securetoken.googleapis.com/v1/token?key=" + KEY, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(sess.refresh) });
+  const j = await r.json();
+  if (!r.ok) { sess = null; salvar(); mostrar(); return null; }
+  sess.idToken = j.id_token; sess.refresh = j.refresh_token; sess.exp = Date.now() + (Number(j.expires_in) - 60) * 1000; salvar();
+  return sess.idToken;
+}
+// perfil em usuarios/{uid} (as regras só deixam o próprio dono ler e escrever)
+async function gravarPerfil(campos) {
+  const t = await token(); if (!t) return;
+  const f = {}; for (const [k, v] of Object.entries(campos)) f[k] = { stringValue: String(v) };
+  const mask = Object.keys(campos).map(k => "updateMask.fieldPaths=" + k).join("&");
+  const r = await fetch(FS + "usuarios/" + sess.uid + "?" + mask, { method: "PATCH", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ fields: f }) });
+  if (!r.ok) throw new Error("Não consegui salvar o cadastro (" + r.status + ").");
+}
+async function lerPerfil() {
+  const t = await token(); if (!t) return null;
+  const r = await fetch(FS + "usuarios/" + sess.uid, { headers: { Authorization: "Bearer " + t } });
+  if (r.status === 404) return null;
+  if (!r.ok) return null;
+  const d = await r.json(); const o = {};
+  for (const [k, v] of Object.entries(d.fields || {})) o[k] = v.stringValue;
+  return o;
+}
+const agora = () => new Date().toISOString();
+function mostrar() {
+  const c = $("conta");
+  if (!sess) { c.innerHTML = '<button class="btn" id="bEntrar">Entrar</button>'; $("bEntrar").onclick = () => abrir("entrar"); document.dispatchEvent(new CustomEvent("safra-auth", { detail: null })); return; }
+  const nome = sess.nome || sess.email;
+  c.innerHTML = `<span class="eu"><span class="av">${nome.trim()[0].toUpperCase()}</span><small title="${sess.email}">${nome}</small><button id="bSair">Sair</button></span>`;
+  $("bSair").onclick = () => { sess = null; salvar(); mostrar(); };
+  document.dispatchEvent(new CustomEvent("safra-auth", { detail: { uid: sess.uid, email: sess.email, nome: sess.nome } }));
+}
+let aba = "entrar";
+function abrir(a) {
+  aba = a; const novo = a === "criar";
+  $("aE").classList.toggle("on", !novo); $("aC").classList.toggle("on", novo);
+  $("gNome").style.display = novo ? "block" : "none";
+  $("lNome").required = novo;
+  $("lOk").textContent = novo ? "Criar minha conta" : "Entrar";
+  $("lt").textContent = novo ? "Criar conta" : "Entrar no Safra Brasil";
+  $("lSen").autocomplete = novo ? "new-password" : "current-password";
+  $("lEsq").style.display = novo ? "none" : "";
+  msg("");
+  $("login").classList.add("on");
+}
+const msg = (t, tipo) => { const m = $("lMsg"); m.textContent = t; m.className = "msg " + (tipo || ""); };
+$("aE").onclick = () => abrir("entrar");
+$("aC").onclick = () => abrir("criar");
+$("lFechar").onclick = () => $("login").classList.remove("on");
+$("login").addEventListener("click", e => { if (e.target.id === "login") $("login").classList.remove("on"); });
+$("lEsq").onclick = async () => {
+  const email = $("lMail").value.trim();
+  if (!email) return msg("Digite seu e-mail acima e clique de novo.", "e");
+  try { await api("sendOobCode", { requestType: "PASSWORD_RESET", email }); msg("Enviamos um e-mail para você trocar a senha.", "o"); }
+  catch (e) { msg(e.message, "e"); }
+};
+$("fl").onsubmit = async ev => {
+  ev.preventDefault();
+  const email = $("lMail").value.trim(), senha = $("lSen").value, nome = $("lNome").value.trim();
+  $("lOk").disabled = true; msg("Aguarde…");
+  try {
+    if (aba === "criar") {
+      const j = await api("signUp", { email, password: senha, returnSecureToken: true });
+      definir(j, nome);
+      await api("update", { idToken: j.idToken, displayName: nome, returnSecureToken: false }).catch(() => {});
+      await gravarPerfil({ nome, email, criado_em: agora(), ultimo_acesso: agora() });
+    } else {
+      const j = await api("signInWithPassword", { email, password: senha, returnSecureToken: true });
+      definir(j, "");
+      const p = await lerPerfil();
+      if (p) { sess.nome = p.nome || ""; salvar(); await gravarPerfil({ ultimo_acesso: agora() }); }
+      else { sess.nome = j.displayName || ""; salvar(); await gravarPerfil({ nome: sess.nome, email, criado_em: agora(), ultimo_acesso: agora() }); }
+    }
+    $("login").classList.remove("on"); $("fl").reset(); mostrar();
+  } catch (e) { msg(e.message, "e"); }
+  $("lOk").disabled = false;
+};
+$("bEntrar").onclick = () => abrir("entrar");
+if (sess) { lerPerfil().then(p => { if (p && p.nome) { sess.nome = p.nome; salvar(); } mostrar(); }).catch(mostrar); } else mostrar();
 </script>
 </body>
 </html>
