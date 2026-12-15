@@ -1,0 +1,36 @@
+name: Narração do vídeo
+
+on:
+  workflow_dispatch:
+    inputs:
+      voz:
+        description: "Voz Piper (caminho em rhasspy/piper-voices)"
+        default: "pt/pt_BR/faber/medium/pt_BR-faber-medium"
+
+permissions:
+  contents: write
+
+jobs:
+  narrar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get install -y -q ffmpeg && pip install -q piper-tts
+      - name: Baixar a voz
+        run: |
+          base="https://huggingface.co/rhasspy/piper-voices/resolve/main/${{ inputs.voz }}"
+          curl -sSfL -o voz.onnx "$base.onnx"
+          curl -sSfL -o voz.onnx.json "$base.onnx.json"
+      - run: python scripts/video/narrar.py voz.onnx narracao
+      - name: Guardar no ramo narracao
+        run: |
+          cp docs/video/roteiro.json narracao/
+          cd narracao
+          git init -q -b narracao
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "narração do vídeo"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" narracao

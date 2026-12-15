@@ -1,0 +1,290 @@
+[
+ {
+  "id": "c01_01",
+  "texto": "Olá, Heitor. Neste vídeo eu vou te explicar, do começo ao fim, como funciona o Safra Brasil, o sistema de previsão de produtividade de soja que estamos construindo para o seu TCC."
+ },
+ {
+  "id": "c01_02",
+  "texto": "A ideia é que você entenda por que escolhemos cada ferramenta, como os dados chegam, como os cálculos funcionam, e como tudo vira o site que você abre no navegador."
+ },
+ {
+  "id": "c01_03",
+  "texto": "Vamos por partes, devagar, com exemplos de verdade, usando os números do próprio projeto."
+ },
+ {
+  "id": "c02_01",
+  "texto": "Primeiro, o problema. Produtor, cooperativa, banco e governo querem saber quanto a soja vai render antes da colheita."
+ },
+ {
+  "id": "c02_02",
+  "texto": "O número oficial de produtividade por município vem do i bê gê é, mas ele só sai depois que a safra acabou. Quando chega, as decisões já foram tomadas."
+ },
+ {
+  "id": "c02_03",
+  "texto": "Então a pergunta do projeto é: dá para estimar a produtividade de cada município durante a safra, usando só dados abertos e de graça? É isso que o Safra Brasil faz."
+ },
+ {
+  "id": "c02_04",
+  "texto": "A produtividade é medida em sacas por hectare. Uma saca tem sessenta quilos. Se um município colheu três mil, setecentos e cinquenta quilos por hectare, dividimos por sessenta e temos sessenta e duas vírgula cinco sacas por hectare. Foi exatamente o que Sorriso colheu na safra de dois mil e vinte e três."
+ },
+ {
+  "id": "c03_01",
+  "texto": "Agora, a visão geral. O sistema é uma linha de montagem com cinco etapas."
+ },
+ {
+  "id": "c03_02",
+  "texto": "Etapa um: coletar. Baixamos a produtividade histórica do i bê gê é e o clima da Nasa."
+ },
+ {
+  "id": "c03_03",
+  "texto": "Etapa dois: preparar. Juntamos tudo numa tabela, com uma linha para cada município em cada safra."
+ },
+ {
+  "id": "c03_04",
+  "texto": "Etapa três: aprender. Os modelos de aprendizado de máquina estudam o passado e descobrem como o clima mexe na produtividade."
+ },
+ {
+  "id": "c03_05",
+  "texto": "Etapa quatro: prever. Com o clima da safra que está acontecendo agora, o modelo estima a produtividade de cada município, com uma margem de erro."
+ },
+ {
+  "id": "c03_06",
+  "texto": "Etapa cinco: publicar. As previsões vão para um banco de dados na nuvem, e o site lê esse banco e desenha o mapa."
+ },
+ {
+  "id": "c04_01",
+  "texto": "Por que essas ferramentas? A regra do projeto era: custo zero, dados abertos, e funcionar sozinho na nuvem, sem depender do seu computador ligado."
+ },
+ {
+  "id": "c04_02",
+  "texto": "Páiton é a linguagem de tudo. Ela tem as melhores bibliotecas de dados: pândas para as tabelas, e Sáikit Lârn, Équis Gê Bust e Láiti Gê Bê Ême para os modelos."
+ },
+ {
+  "id": "c04_03",
+  "texto": "O Guiti Rábi guarda o código e todo o histórico de mudanças. Se algo quebrar, dá para voltar atrás. E o código público vira portfólio."
+ },
+ {
+  "id": "c04_04",
+  "texto": "O Guiti Rábi Ékchons é um computador grátis na nuvem. Ele roda os nossos programas sozinho, por exemplo toda segunda-feira: baixa os dados, refaz a previsão e salva o resultado."
+ },
+ {
+  "id": "c04_05",
+  "texto": "O Fáier Bêis, com o banco Fáier Stór, guarda as previsões prontas para o site ler rapidinho. O plano gratuito aguenta cinquenta mil leituras por dia."
+ },
+ {
+  "id": "c04_06",
+  "texto": "E o Guiti Rábi Pêidjes hospeda o site de graça. O mapa em três dê usa a biblioteca Trí Djêi És, que desenha em três dimensões direto no navegador."
+ },
+ {
+  "id": "c05_01",
+  "texto": "Vamos aos dados. A primeira fonte é a Produção Agrícola Municipal do i bê gê é."
+ },
+ {
+  "id": "c05_02",
+  "texto": "Usamos a tabela cinco mil, quatrocentos e cinquenta e sete, pelo sistema Sidra. Para cada município e cada ano, ela traz a área plantada, a área colhida, a produção e o rendimento médio, em quilos por hectare."
+ },
+ {
+  "id": "c05_03",
+  "texto": "O Sidra entrega no máximo cem mil valores por pedido. Por isso o programa baixa estado por estado, em blocos de dez anos, e depois junta tudo."
+ },
+ {
+  "id": "c05_04",
+  "texto": "O resultado: os vinte e sete estados, três mil e dezenove municípios que já plantaram soja, de mil novecentos e setenta e quatro até dois mil e vinte e cinco."
+ },
+ {
+  "id": "c06_01",
+  "texto": "A segunda fonte é o clima, do projeto Nasa Páuer. Ele tem dados diários desde mil novecentos e oitenta e um, para qualquer ponto do planeta."
+ },
+ {
+  "id": "c06_02",
+  "texto": "Como a Nasa pede um ponto, e não um município, calculamos o centro geográfico de cada município a partir do mapa do i bê gê é, e pedimos o clima desse ponto."
+ },
+ {
+  "id": "c06_03",
+  "texto": "Usamos quatro variáveis: chuva, temperatura máxima, temperatura mínima e radiação solar, que é a energia do sol que a planta usa para crescer."
+ },
+ {
+  "id": "c06_04",
+  "texto": "A safra de soja vai de outubro a abril. Para a safra de dois mil e vinte e cinco, olhamos de outubro de dois mil e vinte e quatro até abril de dois mil e vinte e cinco. São sete meses."
+ },
+ {
+  "id": "c06_05",
+  "texto": "Para cada mês, calculamos a chuva total e a média das temperaturas e da radiação. Para a safra inteira, a chuva total e os dias secos, que são os dias com menos de um milímetro de chuva. Em Sorriso, na safra de dois mil e vinte e três, choveu mil e quatrocentos milímetros, com quarenta e quatro dias secos."
+ },
+ {
+  "id": "c07_01",
+  "texto": "Agora juntamos as duas fontes. Cada linha da tabela é um município em uma safra: a produtividade que aconteceu, ao lado do clima daquela safra."
+ },
+ {
+  "id": "c07_02",
+  "texto": "São setenta e quatro mil, oitocentas e vinte e três linhas, de dois mil, seiscentos e quarenta e três municípios. É com essa tabela que os modelos aprendem."
+ },
+ {
+  "id": "c08_01",
+  "texto": "Antes de qualquer inteligência artificial, precisamos de uma régua: uma previsão simples, para comparar. Chamamos isso de linha de base."
+ },
+ {
+  "id": "c08_02",
+  "texto": "Olhe a produtividade de Sorriso desde mil novecentos e oitenta e sete. Ela sobe com o tempo: sementes melhores, mais tecnologia, manejo melhor."
+ },
+ {
+  "id": "c08_03",
+  "texto": "A tendência linear traça a reta que passa mais perto dos pontos do passado. A reta tem a forma: produtividade igual a um valor inicial, mais uma inclinação vezes o ano. A inclinação diz quantas sacas o município ganha por ano."
+ },
+ {
+  "id": "c08_04",
+  "texto": "Um detalhe muito importante: para prever um ano, a reta usa só os anos anteriores. Nunca o próprio ano, nem o futuro. Senão seria cola."
+ },
+ {
+  "id": "c08_05",
+  "texto": "Para Sorriso em dois mil e vinte e quatro, a reta apontava sessenta e duas vírgula duas sacas. O real foi cinquenta e oito. Errou por quatro vírgula duas."
+ },
+ {
+  "id": "c09_01",
+  "texto": "Como sabemos se uma previsão é boa? Com o erro médio absoluto. Para cada previsão, medimos a distância até o valor real, sem sinal, e tiramos a média."
+ },
+ {
+  "id": "c09_02",
+  "texto": "Por exemplo: se errou quatro, depois dois, depois seis, somamos e dá doze. Dividindo por três, o erro médio é de quatro sacas por hectare."
+ },
+ {
+  "id": "c09_03",
+  "texto": "Testando em mais de trinta e três mil previsões, de dois mil e dez a dois mil e vinte e cinco, a tendência linear errou em média sete vírgula oito sacas por hectare. Esse é o número a vencer."
+ },
+ {
+  "id": "c10_01",
+  "texto": "A tendência acerta o rumo geral, mas não sabe nada de clima. Uma seca derruba a produtividade, e a reta nem percebe."
+ },
+ {
+  "id": "c10_02",
+  "texto": "Então o modelo de aprendizado de máquina não tenta prever a produtividade inteira. Ele prevê só o desvio: quanto o ano vai ficar acima ou abaixo da tendência."
+ },
+ {
+  "id": "c10_03",
+  "texto": "A conta final é: previsão igual à tendência, mais o desvio. Se a tendência diz sessenta e o modelo diz menos três, a previsão é cinquenta e sete."
+ },
+ {
+  "id": "c10_04",
+  "texto": "Para aprender esse desvio, o modelo olha o clima de cada mês e também as anomalias: o quanto o clima daquele ano fugiu do normal do município. Se fevereiro costuma ter máxima de trinta e dois graus e este ano teve trinta e quatro, a anomalia é de mais dois graus."
+ },
+ {
+  "id": "c10_05",
+  "texto": "E o que o modelo descobriu sozinho faz sentido para o agrônomo: na previsão final, a variável mais importante é o calor de fevereiro acima do normal, que atrapalha o enchimento dos grãos. Logo depois vem a chuva de dezembro."
+ },
+ {
+  "id": "c11_01",
+  "texto": "Usamos quatro modelos diferentes, e depois juntamos os quatro."
+ },
+ {
+  "id": "c11_02",
+  "texto": "O Ridji é uma regressão linear: ele dá um peso para cada variável e soma tudo. É simples e serve de referência."
+ },
+ {
+  "id": "c11_03",
+  "texto": "O Rândom Fórest cria cem árvores de decisão. Cada árvore faz perguntas, como: a chuva de dezembro foi menor que cem milímetros? E vai descendo até chegar num valor. A resposta final é a média das árvores."
+ },
+ {
+  "id": "c11_04",
+  "texto": "O Équis Gê Bust e o Láiti Gê Bê Ême também usam árvores, mas uma depois da outra: cada árvore nova tenta corrigir os erros que as anteriores deixaram."
+ },
+ {
+  "id": "c11_05",
+  "texto": "Por fim, o conjunto faz a média dos quatro. Quando um erra para cima e outro para baixo, os erros se compensam."
+ },
+ {
+  "id": "c12_01",
+  "texto": "Para o teste ser honesto, usamos a validação temporal. Para prever dois mil e quinze, o modelo treina só com as safras até dois mil e catorze. Para prever dois mil e dezesseis, treina até dois mil e quinze. E assim por diante, como seria na vida real."
+ },
+ {
+  "id": "c12_02",
+  "texto": "O resultado: a tendência errava sete vírgula oito sacas por hectare. O conjunto erra seis vírgula quatro. Uma melhora de dezoito vírgula seis por cento."
+ },
+ {
+  "id": "c12_03",
+  "texto": "Outra medida é o erre dois, que diz quanto da variação o modelo consegue explicar. A tendência explica catorze por cento. O conjunto explica quarenta e três por cento, três vezes mais."
+ },
+ {
+  "id": "c13_01",
+  "texto": "Mas tem um detalhe. No meio da safra, nem todos os meses aconteceram ainda. Em dezembro, só conhecemos outubro e novembro."
+ },
+ {
+  "id": "c13_02",
+  "texto": "Por isso treinamos um modelo para cada fase da safra: plantio, vegetativo, floração, enchimento de grãos, maturação e colheita. Cada um usa só os meses que já terminaram."
+ },
+ {
+  "id": "c13_03",
+  "texto": "No plantio quase não há clima para olhar, e o ganho sobre a tendência é de apenas um por cento. No vegetativo já sobe para catorze por cento, na floração dezesseis e meio, e do enchimento em diante, cerca de dezoito e meio por cento."
+ },
+ {
+  "id": "c13_04",
+  "texto": "Ou seja: a previsão fica boa a partir de janeiro e fevereiro, ainda bem antes da colheita."
+ },
+ {
+  "id": "c14_01",
+  "texto": "Nenhuma previsão é exata. Por isso mostramos uma faixa: o intervalo de oitenta por cento."
+ },
+ {
+  "id": "c14_02",
+  "texto": "O cálculo é simples. Pegamos os erros que o modelo cometeu nas cinco safras anteriores, naquele estado. Colocamos em ordem, do menor para o maior, e pegamos o valor que fica na posição de oitenta por cento."
+ },
+ {
+  "id": "c14_03",
+  "texto": "Se esse valor for onze, o intervalo é a previsão mais ou menos onze. Uma previsão de sessenta vira a faixa de quarenta e nove a setenta e uma."
+ },
+ {
+  "id": "c14_04",
+  "texto": "No teste, o valor real caiu dentro da faixa em setenta e oito por cento das vezes, bem perto dos oitenta prometidos. E às vezes o real foge muito, como Sorriso em dois mil e vinte e cinco: colheu setenta e uma sacas, contra sessenta e uma previstas. É um sinal de que algo fora do comum aconteceu, que o clima sozinho não explica."
+ },
+ {
+  "id": "c15_01",
+  "texto": "Agora, como tudo roda sozinho. Toda segunda-feira, o Guiti Rábi Ékchons liga um computador na nuvem."
+ },
+ {
+  "id": "c15_02",
+  "texto": "Ele instala o Páiton, roda os testes, baixa o clima da safra atual até a semana passada, descobre em que fase a safra está, treina o modelo daquela fase e prevê mais de dois mil e quinhentos municípios."
+ },
+ {
+  "id": "c15_03",
+  "texto": "Depois grava tudo no Fáier Stór. Para isso, usa a chave do Fáier Bêis, que fica guardada como segredo no Guiti Rábi. A chave nunca aparece no código."
+ },
+ {
+  "id": "c15_04",
+  "texto": "Quando você abre o site, ele lê o Fáier Stór e desenha o mapa. Ninguém precisa apertar nenhum botão."
+ },
+ {
+  "id": "c16_01",
+  "texto": "O banco é organizado em coleções. O catálogo, com o nome e a posição de cada município. As previsões, com um documento por safra. Os municípios, com o histórico e o teste de cada um. E o modelo, com o desempenho por fase."
+ },
+ {
+  "id": "c16_02",
+  "texto": "As regras de segurança dizem: qualquer pessoa pode ler as previsões, mas ninguém escreve nelas pelo site. Só o robô com a chave escreve. E, no futuro, cada produtor só vai ver e editar as próprias fazendas."
+ },
+ {
+  "id": "c17_01",
+  "texto": "No site, o mapa em três dê mostra os estados em relevo. A cor vem do ranking: vermelho para os menores, verde água para os maiores."
+ },
+ {
+  "id": "c17_02",
+  "texto": "Clicando num estado, a câmera entra nele e mostra os municípios. Clicando num município, você vê a previsão, a faixa de erro, a comparação com a tendência e com a última safra, e o gráfico do histórico."
+ },
+ {
+  "id": "c18_01",
+  "texto": "Todo trabalho sério mostra os seus limites. A janela de outubro a abril é a mesma para o Brasil todo, mas no sul o calendário é diferente. Municípios novos têm pouco histórico. E o clima vem de um ponto só, no centro do município."
+ },
+ {
+  "id": "c18_02",
+  "texto": "Os próximos passos são o cadastro de fazendas e talhões, com login, e o índice de vigor da lavoura por satélite, o ene dê vê i, para cada talhão."
+ },
+ {
+  "id": "c19_01",
+  "texto": "Resumindo: baixamos dados abertos do i bê gê é e da Nasa, montamos uma tabela por município e safra, usamos a tendência como régua, e ensinamos quatro modelos a prever o desvio causado pelo clima."
+ },
+ {
+  "id": "c19_02",
+  "texto": "Testamos de forma honesta, ano a ano, e ganhamos dezoito e meio por cento sobre a tendência. Tudo roda sozinho na nuvem, de graça, e aparece num mapa que qualquer pessoa pode abrir."
+ },
+ {
+  "id": "c19_03",
+  "texto": "Esse é o Safra Brasil. Bons estudos, Heitor."
+ }
+]
