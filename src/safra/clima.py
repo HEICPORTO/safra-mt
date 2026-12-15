@@ -90,12 +90,15 @@ def centros_municipios(geojson: dict) -> pd.DataFrame:
     return pd.DataFrame(linhas)
 
 
+CABECALHOS = {"User-Agent": "Mozilla/5.0 (compatible; safra-mt/0.1; +https://github.com/HEICPORTO/safra-mt)", "Accept": "application/json"}
+
+
 def baixar_malha(uf: int, tentativas: int = 3) -> dict:
     url = MALHA_URL.format(uf=uf)
     ultimo_erro = None
     for i in range(tentativas):
         try:
-            r = requests.get(url, timeout=120)
+            r = requests.get(url, timeout=120, headers=CABECALHOS)
             r.raise_for_status()
             return r.json()
         except requests.RequestException as e:

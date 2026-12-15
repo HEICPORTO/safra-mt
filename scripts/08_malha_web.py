@@ -11,7 +11,7 @@ import pandas as pd
 import requests
 
 from safra import config
-from safra.clima import baixar_malha
+from safra.clima import CABECALHOS, baixar_malha
 
 SAIDA = Path("web/data/malha.json")
 
@@ -49,7 +49,7 @@ def main() -> None:
     for cod_uf, sigla in config.UFS.items():
         url = (f"https://servicodados.ibge.gov.br/api/v3/malhas/estados/{cod_uf}"
                "?qualidade=minima&formato=application/vnd.geo+json")
-        r = requests.get(url, timeout=120)
+        r = requests.get(url, timeout=120, headers=CABECALHOS)
         r.raise_for_status()
         uf[sigla] = aneis(r.json()["features"][0]["geometry"])
     SAIDA.parent.mkdir(parents=True, exist_ok=True)
