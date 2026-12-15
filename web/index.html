@@ -93,6 +93,40 @@ footer{color:var(--mut);font-size:13px;padding:10px 24px 34px;max-width:1440px;m
 #login .msg{margin-top:10px;font-size:13px;min-height:18px}
 #login .msg.e{color:var(--red)}#login .msg.o{color:var(--lime)}
 #login .peq{background:none;border:0;color:var(--mut);font-size:13px;padding:8px 0 0;text-decoration:underline;width:auto}
+
+/* ---- minhas fazendas */
+#faz{position:fixed;inset:0;background:var(--bg);z-index:15;overflow:auto;display:none}
+#faz.on{display:block}
+#faz .wrap{max-width:1180px;margin:auto;padding:16px 24px 60px}
+#faz .topo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+#faz h1{font-size:28px}
+.res{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.res .card b{font:800 26px 'Bricolage Grotesque';color:var(--lime);letter-spacing:-.03em;display:block}
+.res small{color:var(--mut);font-size:12px}
+.fz{margin-bottom:16px}
+.fz .cab{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:flex-start}
+.fz h2{margin:0}
+.bar{height:8px;border-radius:9px;background:#1b2a21;margin:10px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--lime)}
+.bar.x i{background:var(--red)}
+.tb{overflow:auto;margin-top:10px}
+.tb table{min-width:860px}
+.tb td small{color:var(--mut);display:block;font-size:12px}
+.mini{padding:5px 10px;font-size:13px}
+.tb td.n{white-space:nowrap}
+.vz{border:1px dashed var(--line);border-radius:14px;padding:30px;text-align:center;color:var(--mut)}
+.md{position:fixed;inset:0;background:#000a;backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;z-index:25;padding:16px;overflow:auto}
+.md.on{display:flex}
+.md .box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;width:100%;max-width:640px;margin:auto}
+.md h2{margin-bottom:10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.md label{display:block;font-size:13px;color:var(--mut);margin-top:10px}
+.md input,.md select,.md textarea{width:100%;margin-top:4px;background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}
+.md h3{font:600 15px Inter;margin:18px 0 0;color:var(--lime)}
+.md .rodape{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.md .rodape .btn{width:auto}
+.hl{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:6px}
+.err{color:var(--red);font-size:13px;margin-top:8px;min-height:18px}
+@media(max-width:900px){.res{grid-template-columns:1fr 1fr}.g2{grid-template-columns:1fr}#faz .wrap{padding:12px}}
 </style>
 </head>
 <body>
@@ -102,6 +136,7 @@ footer{color:var(--mut);font-size:13px;padding:10px 24px 34px;max-width:1440px;m
     <select id="safra"></select>
     <span class="pill" id="fase">carregando…</span>
     <span class="mono" style="color:var(--mut);font-size:12px" id="upd"></span>
+    <button class="btn" id="bFaz" style="display:none">Minhas fazendas</button>
     <span id="conta"><button class="btn" id="bEntrar">Entrar</button></span>
   </div>
 </header>
@@ -134,6 +169,17 @@ footer{color:var(--mut);font-size:13px;padding:10px 24px 34px;max-width:1440px;m
 </main>
 <footer>Dados: IBGE (PAM) e NASA POWER. Modelo: tendência + clima da safra (Ridge, Random Forest, XGBoost, LightGBM). O intervalo mostrado cobre cerca de 80% dos casos no teste 2010–2025. Projeto de TCC — Ciência da Computação, UNEMAT.</footer>
 <div id="tip"></div>
+<div id="faz"><div class="wrap">
+  <div class="topo"><h1 class="display">Minhas fazendas</h1>
+    <div class="ctrl"><label class="nota" style="margin:0">Preço da saca (R$)<input id="preco" type="number" min="0" step="0.01" style="width:100px;margin-left:6px"></label>
+    <button class="btn" id="novaFaz">+ Nova fazenda</button><button id="fechaFaz">Voltar ao mapa</button></div></div>
+  <div class="res" id="res"></div>
+  <div id="fzlista"></div>
+  <p class="nota" id="fznota"></p>
+</div></div>
+<div class="md" id="mdFaz"><form class="box" id="ffaz"></form></div>
+<div class="md" id="mdTal"><form class="box" id="ftal"></form></div>
+<datalist id="dlMun"></datalist>
 <div id="login"><div class="box">
   <h2 id="lt">Entrar no Safra Brasil</h2>
   <p class="nota" style="margin:0">Seu cadastro fica salvo e só você acessa os seus dados.</p>
@@ -171,6 +217,7 @@ const get = async p => {
 };
 const lj = x => typeof x === "string" ? JSON.parse(x) : x;
 const $ = id => document.getElementById(id);
+window.SB = { get cat() { return cat; }, get prev() { return prev; }, get safra() { return safra; }, get safras() { return safras; }, get, lj };
 
 let modo = "2d", cat = {}, prev = {}, desemp = null, safra = null, pts = [], sel = null;
 
@@ -197,6 +244,7 @@ async function carregarSafra(s) {
   pts = Object.keys(prev).filter(c => cat[c]).map(c => ({ c, nome: cat[c][0], uf: cat[c][1], lat: cat[c][2], lon: cat[c][3], p: prev[c][0] }));
   escala(); desenhar(); lista(); if (m3) m3.atualizar();
   $("k2s").textContent = "de " + Object.keys(cat).length.toLocaleString("pt-BR") + " no catálogo";
+  document.dispatchEvent(new Event("safra-mudou"));
 }
 
 // ---- mapa (polígonos dos municípios; cai para pontos se a malha não existir)
@@ -712,8 +760,10 @@ $("fl").onsubmit = async ev => {
   } catch (e) { msg(e.message, "e"); }
   $("lOk").disabled = false;
 };
+window.SBAuth = { token, gravarPerfil, lerPerfil, get sess() { return sess; } };
 $("bEntrar").onclick = () => abrir("entrar");
 if (sess) { lerPerfil().then(p => { if (p && p.nome) { sess.nome = p.nome; salvar(); } mostrar(); }).catch(mostrar); } else mostrar();
 </script>
+<script type="module" src="cadastro.js"></script>
 </body>
 </html>
