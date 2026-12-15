@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Safra·MT — Previsão de produtividade da soja</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A120E;--card:#101C16;--line:#1D2E25;--txt:#E8F0EA;--mut:#8DA396;--lime:#C5F04A;--amb:#FFB547}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--txt);font:15px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:'Bricolage Grotesque',sans-serif}
+.mono{font-family:'JetBrains Mono',monospace}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid var(--line)}
+.logo{font:800 24px 'Bricolage Grotesque';letter-spacing:-.5px}.logo b{color:var(--lime)}
+.ctrl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+select,input{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}
+.pill{background:#1a2b20;color:var(--lime);border-radius:99px;padding:4px 12px;font-size:13px}
+main{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;padding:18px 24px;max-width:1400px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h2{font-size:18px;margin-bottom:10px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;grid-column:1/-1}
+.kpi small{color:var(--mut);display:block}.kpi b{font:800 28px 'Bricolage Grotesque';color:var(--lime)}
+#mapa{width:100%;height:520px;display:block;border-radius:12px;background:#0c1712;cursor:pointer}
+.leg{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:13px;margin-top:8px}
+.leg i{flex:1;height:8px;border-radius:9px;background:linear-gradient(90deg,#3a2a12,#FFB547,#C5F04A)}
+#tip{position:fixed;pointer-events:none;background:#000c;border:1px solid var(--line);padding:6px 10px;border-radius:8px;font-size:13px;display:none;z-index:9}
+.lista{max-height:330px;overflow:auto;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:500;position:sticky;top:0;background:var(--card)}
+tr.r{cursor:pointer}tr.r:hover{background:#16261d}
+td.n{text-align:right;font-family:'JetBrains Mono',monospace}
+#det h2 span{color:var(--mut);font:400 14px Inter}
+.nota{color:var(--mut);font-size:13px;margin-top:8px}
+.warn{color:var(--amb)}
+footer{color:var(--mut);font-size:13px;padding:10px 24px 30px;max-width:1400px;margin:auto}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Safra<b>·</b>MT <span style="font:400 13px Inter;color:var(--mut)">previsão de soja por município do Brasil</span></div>
+  <div class="ctrl">
+    <select id="safra"></select>
+    <span class="pill" id="fase">carregando…</span>
+    <span class="mono" style="color:var(--mut);font-size:12px" id="upd"></span>
+  </div>
+</header>
+<main>
+  <div class="kpis">
+    <div class="card kpi"><small>Média Brasil prevista (sc/ha)</small><b id="k1">–</b></div>
+    <div class="card kpi"><small>Municípios com previsão</small><b id="k2">–</b></div>
+    <div class="card kpi"><small>Erro médio do modelo nesta fase (sc/ha)</small><b id="k3">–</b></div>
+  </div>
+  <section class="card">
+    <h2>Mapa de produtividade prevista</h2>
+    <canvas id="mapa"></canvas>
+    <div class="leg"><span id="lmin"></span><i></i><span id="lmax"></span></div>
+    <p class="nota">Cada ponto é um município. Clique para ver o histórico e a previsão.</p>
+  </section>
+  <section>
+    <div class="card" id="det">
+      <h2>Selecione um município</h2>
+      <p class="nota">Clique no mapa ou na lista.</p>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <h2>Ranking</h2>
+      <div class="ctrl"><input id="busca" placeholder="Buscar município…"><select id="uf"><option value="">Todos os estados</option></select></div>
+      <div class="lista"><table><thead><tr><th>#</th><th>Município</th><th>UF</th><th style="text-align:right">sc/ha</th></tr></thead><tbody id="rank"></tbody></table></div>
+    </div>
+  </section>
+</main>
+<footer>Dados: IBGE (PAM) e NASA POWER. Modelo: tendência + clima da safra (Ridge, Random Forest, XGBoost, LightGBM). O intervalo mostrado cobre cerca de 80% dos casos no teste 2010–2025. Projeto de TCC — Ciência da Computação, UNEMAT.</footer>
+<div id="tip"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyA7jndL5oN2-scdbg8gsgtAcGTM10HJXLU",
+  authDomain: "safra-mt.firebaseapp.com",
+  projectId: "safra-mt",
+  storageBucket: "safra-mt.firebasestorage.app",
+  messagingSenderId: "615987738959",
+  appId: "1:615987738959:web:39da1a968235683de22d3a"
+});
+const db = getFirestore(app);
+const get = async p => (await getDoc(doc(db, p))).data();
+const $ = id => document.getElementById(id);
+
+let cat = {}, prev = {}, desemp = null, safra = null, pts = [], sel = null;
+
+const [catDoc, meta, desDoc] = await Promise.all([get("catalogo/municipios"), get("meta/atualizacao"), get("modelo/desempenho")]);
+cat = JSON.parse(catDoc.dados_json);
+desemp = JSON.parse(desDoc.fases_json);
+const safras = JSON.parse(meta.safras).sort();
+$("upd").textContent = "atualizado " + meta.atualizado_em.slice(0, 10);
+$("safra").innerHTML = safras.map(s => `<option value="${s}">Safra ${s - 1}/${String(s).slice(2)}</option>`).join("");
+$("safra").value = safras[safras.length - 1];
+const ufs = [...new Set(Object.values(cat).map(c => c[1]))].sort();
+$("uf").innerHTML += ufs.map(u => `<option>${u}</option>`).join("");
+
+async function carregarSafra(s) {
+  safra = s;
+  const d = await get("previsoes/" + s);
+  prev = JSON.parse(d.dados_json);
+  $("fase").textContent = "fase: " + d.fase_nome;
+  const f = desemp.find(x => x.fase === d.fase);
+  $("k3").textContent = f ? f.mae_modelo.toFixed(1) : "–";
+  const v = Object.values(prev).map(x => x[0]);
+  $("k1").textContent = (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1);
+  $("k2").textContent = v.length.toLocaleString("pt-BR");
+  pts = Object.keys(prev).filter(c => cat[c]).map(c => ({ c, nome: cat[c][0], uf: cat[c][1], lat: cat[c][2], lon: cat[c][3], p: prev[c][0] }));
+  desenhar(); lista();
+}
+
+// ---- mapa
+const cv = $("mapa"), ctx = cv.getContext("2d");
+const LON = [-74, -34], LAT = [-34, 5];
+let W, H, S, ox, oy, lo = 30, hi = 75;
+function proj(lon, lat) { return [ox + (lon - LON[0]) * S, oy + (LAT[1] - lat) * S]; }
+function cor(p) {
+  const t = Math.max(0, Math.min(1, (p - lo) / (hi - lo)));
+  const a = [58, 42, 18], b = [255, 181, 71], c = [197, 240, 74];
+  const m = t < .5 ? [a, b, t * 2] : [b, c, (t - .5) * 2];
+  return `rgb(${m[0].map((x, i) => Math.round(x + (m[1][i] - x) * m[2])).join(",")})`;
+}
+function desenhar() {
+  const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  S = Math.min(W / (LON[1] - LON[0]), H / (LAT[1] - LAT[0]));
+  ox = (W - S * (LON[1] - LON[0])) / 2; oy = (H - S * (LAT[1] - LAT[0])) / 2;
+  const ps = pts.map(x => x.p).sort((a, b) => a - b);
+  lo = ps[Math.floor(ps.length * .03)]; hi = ps[Math.floor(ps.length * .97)];
+  $("lmin").textContent = lo.toFixed(0) + " sc/ha"; $("lmax").textContent = hi.toFixed(0) + " sc/ha";
+  ctx.clearRect(0, 0, W, H);
+  const rad = Math.max(2, S * .28);
+  for (const x of pts) {
+    const [px, py] = proj(x.lon, x.lat); x.px = px; x.py = py;
+    ctx.fillStyle = cor(x.p); ctx.globalAlpha = .85;
+    ctx.beginPath(); ctx.arc(px, py, rad, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (sel) { const x = pts.find(p => p.c === sel); if (x) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x.px, x.py, rad + 4, 0, 7); ctx.stroke(); } }
+}
+function achar(e) {
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  let best = null, bd = 144;
+  for (const x of pts) { const d = (x.px - mx) ** 2 + (x.py - my) ** 2; if (d < bd) { bd = d; best = x; } }
+  return best;
+}
+cv.addEventListener("mousemove", e => {
+  const x = achar(e), t = $("tip");
+  if (!x) { t.style.display = "none"; return; }
+  t.style.display = "block"; t.style.left = e.clientX + 14 + "px"; t.style.top = e.clientY + 14 + "px";
+  t.innerHTML = `<b>${x.nome}</b> – ${x.uf}<br>${x.p.toFixed(1)} sc/ha`;
+});
+cv.addEventListener("mouseleave", () => $("tip").style.display = "none");
+cv.addEventListener("click", e => { const x = achar(e); if (x) abrir(x.c); });
+addEventListener("resize", () => pts.length && desenhar());
+
+// ---- ranking
+function lista() {
+  const q = $("busca").value.toLowerCase(), u = $("uf").value;
+  const l = pts.filter(x => (!u || x.uf === u) && x.nome.toLowerCase().includes(q)).sort((a, b) => b.p - a.p);
+  $("rank").innerHTML = l.slice(0, 200).map((x, i) => `<tr class="r" data-c="${x.c}"><td>${i + 1}</td><td>${x.nome}</td><td>${x.uf}</td><td class="n">${x.p.toFixed(1)}</td></tr>`).join("");
+}
+$("rank").addEventListener("click", e => { const t = e.target.closest("tr"); if (t) abrir(t.dataset.c); });
+$("busca").addEventListener("input", lista); $("uf").addEventListener("change", lista);
+$("safra").addEventListener("change", e => carregarSafra(+e.target.value));
+
+// ---- município
+async function abrir(c) {
+  sel = c; desenhar();
+  $("det").innerHTML = `<h2>${cat[c][0]} <span>${cat[c][1]}</span></h2><p class="nota">carregando…</p>`;
+  const m = await get("municipios/" + c);
+  const hist = JSON.parse(m.historico_json), pr = JSON.parse(m.previsoes_json)[safra];
+  const bt = JSON.parse(m.backtest_json);
+  $("det").innerHTML = `<h2>${m.nome} <span>${m.uf}</span></h2>
+    ${pr ? `<p><b class="mono" style="font-size:30px;color:var(--lime)">${pr.previsao.toFixed(1)}</b> sc/ha
+      <span class="nota">intervalo 80%: ${pr.inferior.toFixed(1)} a ${pr.superior.toFixed(1)} · tendência ${pr.tendencia.toFixed(1)}</span></p>` : ""}
+    ${grafico(hist, pr)}
+    <p class="nota">${bt.length ? "No teste (" + bt[0][0] + "–" + bt[bt.length - 1][0] + ") o modelo errou em média " + (bt.reduce((a, r) => a + Math.abs(r[0 + 1] - r[8]), 0) / bt.length).toFixed(1) + " sc/ha neste município." : "Sem teste histórico suficiente para este município."}
+    ${hist.length < 15 ? '<br><span class="warn">Poucos anos de histórico: use com cautela.</span>' : ""}</p>`;
+}
+function grafico(h, pr) {
+  const w = 460, ht = 190, pl = 34, pb = 20, anos = h.map(x => x[0]);
+  const a0 = Math.min(...anos), a1 = safra;
+  const vs = h.map(x => x[1]).concat(pr ? [pr.inferior, pr.superior] : []);
+  const v0 = Math.floor(Math.min(...vs) / 5) * 5 - 2, v1 = Math.ceil(Math.max(...vs) / 5) * 5 + 2;
+  const X = a => pl + (a - a0) / (a1 - a0) * (w - pl - 8), Y = v => 8 + (1 - (v - v0) / (v1 - v0)) * (ht - 8 - pb);
+  let g = `<svg viewBox="0 0 ${w} ${ht}" style="width:100%;margin-top:8px">`;
+  for (let v = Math.ceil(v0 / 10) * 10; v <= v1; v += 10) g += `<line x1="${pl}" x2="${w - 8}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1D2E25"/><text x="2" y="${Y(v) + 4}" fill="#8DA396" font-size="11">${v}</text>`;
+  for (let a = Math.ceil(a0 / 10) * 10; a <= a1; a += 10) g += `<text x="${X(a) - 12}" y="${ht - 4}" fill="#8DA396" font-size="11">${a}</text>`;
+  g += `<polyline fill="none" stroke="#FFB547" stroke-width="2" points="${h.map(x => X(x[0]) + "," + Y(x[1])).join(" ")}"/>`;
+  if (pr) {
+    g += `<line x1="${X(a1)}" x2="${X(a1)}" y1="${Y(pr.inferior)}" y2="${Y(pr.superior)}" stroke="#C5F04A" stroke-width="5" opacity=".4"/><circle cx="${X(a1)}" cy="${Y(pr.previsao)}" r="5" fill="#C5F04A"/>`;
+  }
+  return g + "</svg>";
+}
+
+await carregarSafra(+$("safra").value);
+</script>
+</body>
+</html>
