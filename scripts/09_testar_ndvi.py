@@ -23,11 +23,18 @@ for it in itens:
         epsg = it.properties.get("proj:epsg") or int(str(it.properties["proj:code"]).split(":")[1])
         x, y = Transformer.from_crs(4326, epsg, always_xy=True).transform(LON, LAT)
         caixa = (x - RAIO, y - RAIO, x + RAIO, y + RAIO)
-        def ler(nome, shape=None):
+        def refl(nome):   # reflectância = DN * escala + deslocamento (a partir de 2022 o deslocamento é -0,1)
+            rb = (it.assets[nome].extra_fields.get("raster:bands") or [{}])[0]
+            return rb.get("scale", 0.0001), rb.get("offset", -0.1)
+        def ler(nome, shape=None, corrigir=True):
             with rasterio.open(it.assets[nome].href) as r:
-                return r.read(1, window=from_bounds(*caixa, transform=r.transform), out_shape=shape, boundless=False).astype("float32")
-        red = ler("red"); nir = ler("nir", red.shape); scl = ler("scl", red.shape)
-        ok = np.isin(scl, [4, 5, 6, 7]) & ((nir + red) > 0)      # vegetação, solo, água, não classificado; sem nuvem/sombra
+                dn = r.read(1, window=from_bounds(*caixa, transform=r.transform), out_shape=shape, boundless=False).astype("float32")
+            if not corrigir:
+                return dn
+            esc, off = refl(nome)
+            return np.clip(dn * esc + off, 0, 1.5)
+        red = ler("red"); nir = ler("nir", red.shape); scl = ler("scl", red.shape, corrigir=False)
+        ok = np.isin(scl, [4, 5, 6, 7]) & ((nir + red) > 0.01)      # vegetação, solo, água, não classificado; sem nuvem/sombra
         ndvi = (nir - red) / np.where((nir + red) == 0, 1, nir + red)
         v = ndvi[ok]
         saida.append({"data": it.datetime.strftime("%Y-%m-%d"), "nuvens_cena_%": round(it.properties.get("eo:cloud_cover", -1), 1),
