@@ -94,6 +94,9 @@ async function carregar() {
 
 async function desenhar() {
   const cat = SB().cat, safra = SB().safra;
+  const mostraFaz = !perfil || ["produtor", "consultor"].includes(perfil.perfil_tipo) || fazendas.length > 0;
+  $("fzhead").style.display = mostraFaz ? "" : "none"; $("fzlista").style.display = mostraFaz ? "" : "none"; $("res").style.display = mostraFaz ? "" : "none";
+  desenharRegioes();
   let aT = 0, aC = 0, prod = 0, rec = 0, soma = 0, somaMun = 0, areaCalc = 0, semPrev = 0;
   let h = "";
   for (const f of fazendas) {
@@ -249,11 +252,133 @@ $("preco").onchange = async () => {
   try { await window.SBAuth.gravarPerfil({ preco_saca: String(preco) }); } catch (e) {}
   desenhar();
 };
-$("bFaz").onclick = () => { $("faz").classList.add("on"); carregar(); };
 $("fechaFaz").onclick = () => $("faz").classList.remove("on");
+$("bFaz").onclick = () => abrirPainel();
+$("bPref").onclick = () => abrirOnboarding();
 document.addEventListener("safra-mudou", () => { if ($("faz").classList.contains("on") && fazendas) desenhar(); });
-document.addEventListener("safra-auth", e => {
+
+// ---------- perfil, cadastro curto (3 passos) e painel personalizado
+let perfil = null, uidAberto = null;
+const TIPOS = [["produtor", "Produtor rural", "Tenho fazendas e quero acompanhar meus talhões"], ["consultor", "Consultor ou agrônomo", "Acompanho as áreas de clientes"], ["comprador", "Comprador", "Cooperativa, trading ou indústria"], ["credito", "Crédito rural", "Banco ou seguradora"]];
+const INTERESSES = [["previsao", "Previsão de produtividade das minhas regiões"], ["producao", "Produção e receita das minhas fazendas"], ["alertas", "Alertas de clima e risco"], ["plano", "Plano da safra (checklist de plantio)"]];
+const padraoInteresses = t => t === "produtor" ? ["previsao", "producao", "alertas", "plano"] : t === "consultor" ? ["previsao", "producao", "alertas"] : ["previsao", "alertas"];
+
+function prontoSB() {
+  return new Promise((ok, no) => {
+    let n = 0;
+    const t = setInterval(() => {
+      if (window.SB && window.SB.cat && Object.keys(window.SB.prev || {}).length) { clearInterval(t); ok(); }
+      else if (++n > 80) { clearInterval(t); no(new Error("dados do mapa não carregaram")); }
+    }, 300);
+  });
+}
+async function lerPerfilCompleto() {
+  try { return docObj(await fs("GET", "usuarios/" + window.SBAuth.sess.uid)); } catch (e) { return null; }
+}
+const lista = x => Array.isArray(x) ? x : [];
+
+let on = null;
+function abrirOnboarding() {
+  const p = perfil || {};
+  on = { passo: 1, tipo: p.perfil_tipo || "", ufs: new Set(lista(p.regioes_ufs)), muns: new Set(lista(p.regioes_municipios)), int: new Set(lista(p.interesses)) };
+  desenharOn(); $("mdOn").classList.add("on");
+}
+function desenharOn() {
+  const ufsTodas = [...new Set(Object.values(SB().cat).map(c => c[1]))].sort();
+  const bar = `<div class="passos">${[1, 2, 3].map(n => `<i class="${n <= on.passo ? "on" : ""}"></i>`).join("")}</div><span class="nota">Passo ${on.passo} de 3</span>`;
+  let h = "";
+  if (on.passo === 1) {
+    h = `<h2>Quem é você?</h2>${bar}<div class="ops">${TIPOS.map(([k, t, d]) => `<button type="button" class="op ${on.tipo === k ? "on" : ""}" data-tipo="${k}"><b>${t}</b><small>${d}</small></button>`).join("")}</div>`;
+  } else if (on.passo === 2) {
+    h = `<h2>Quais regiões você acompanha?</h2>${bar}
+      <p class="nota">Escolha os estados.${on.tipo === "produtor" ? " Os municípios das suas fazendas entram automaticamente." : ""}</p>
+      <div class="chips">${ufsTodas.map(u => `<button type="button" class="chip ${on.ufs.has(u) ? "on" : ""}" data-uf="${u}">${u}</button>`).join("")}</div>
+      <label>Quer acompanhar municípios específicos? (opcional)<input id="onMun" list="dlMun" placeholder="digite e escolha"></label>
+      <div class="chips">${[...on.muns].map(c => `<button type="button" class="chip on" data-rm="${c}">${esc(textoMun(c))} ✕</button>`).join("")}</div>`;
+  } else {
+    h = `<h2>O que você quer acompanhar?</h2>${bar}<div class="ops">${INTERESSES.map(([k, t]) => `<button type="button" class="op ${on.int.has(k) ? "on" : ""}" data-int="${k}"><b>${t}</b></button>`).join("")}</div>`;
+  }
+  h += `<div class="err" id="onErr"></div><div class="rodape">${on.passo > 1 ? '<button type="button" data-v="1">Voltar</button>' : '<button type="button" data-fecha="1">Agora não</button>'}<button class="btn" type="submit">${on.passo < 3 ? "Continuar" : "Concluir"}</button></div>`;
+  $("fon").innerHTML = h;
+}
+$("fon").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || !on) return;
+  if (b.dataset.tipo) { on.tipo = b.dataset.tipo; if (!on.int.size) on.int = new Set(padraoInteresses(on.tipo)); desenharOn(); }
+  else if (b.dataset.uf) { on.ufs.has(b.dataset.uf) ? on.ufs.delete(b.dataset.uf) : on.ufs.add(b.dataset.uf); desenharOn(); }
+  else if (b.dataset.rm) { on.muns.delete(b.dataset.rm); desenharOn(); }
+  else if (b.dataset.int) { on.int.has(b.dataset.int) ? on.int.delete(b.dataset.int) : on.int.add(b.dataset.int); desenharOn(); }
+  else if (b.dataset.v) { on.passo--; desenharOn(); }
+  else if (b.dataset.fecha) { $("mdOn").classList.remove("on"); if (!perfil) { perfil = { perfil_tipo: "produtor", regioes_ufs: [], regioes_municipios: [], interesses: padraoInteresses("produtor") }; } abrirPainel(); }
+});
+$("fon").addEventListener("input", e => {
+  if (e.target.id !== "onMun") return;
+  const c = codPorTexto(e.target.value); if (c) { on.muns.add(c); desenharOn(); }
+});
+$("fon").onsubmit = async e => {
+  e.preventDefault();
+  const erro = t => $("onErr").textContent = t;
+  if (on.passo === 1) { if (!on.tipo) return erro("Escolha uma opção."); on.passo = 2; return desenharOn(); }
+  if (on.passo === 2) {
+    if (on.tipo !== "produtor" && !on.ufs.size && !on.muns.size) return erro("Escolha pelo menos um estado ou município.");
+    on.passo = 3; if (!on.int.size) on.int = new Set(padraoInteresses(on.tipo)); return desenharOn();
+  }
+  if (!on.int.size) return erro("Escolha pelo menos uma opção.");
+  const o = { perfil_tipo: on.tipo, regioes_ufs: [...on.ufs], regioes_municipios: [...on.muns], interesses: [...on.int], onboarding_ok: "1", atualizado_em: new Date().toISOString() };
+  try { await salvarDoc("usuarios/" + window.SBAuth.sess.uid, o); perfil = { ...(perfil || {}), ...o }; $("mdOn").classList.remove("on"); abrirPainel(); }
+  catch (er) { erro("Não consegui salvar: " + er.message); }
+};
+
+async function abrirPainel() {
+  if (!perfil) perfil = await lerPerfilCompleto();
+  if (!perfil || perfil.onboarding_ok !== "1") { if (!perfil) perfil = null; return abrirOnboarding(); }
+  $("faz").classList.add("on"); await carregar();
+}
+
+function desenharRegioes() {
+  const cat = SB().cat, prev = SB().prev, p = perfil || {};
+  const quer = lista(p.interesses);
+  let h = "";
+  if (quer.includes("previsao")) {
+    const ufs = lista(p.regioes_ufs), muns = new Set(lista(p.regioes_municipios));
+    for (const f of fazendas) { if (f.municipio_cod) muns.add(f.municipio_cod); for (const t of f.talhoes || []) if (t.municipio_cod) muns.add(t.municipio_cod); }
+    if (ufs.length) {
+      h += `<div class="sec">Minhas regiões</div><div class="rg">`;
+      for (const u of ufs) {
+        const cs = Object.keys(prev).filter(c => cat[c] && cat[c][1] === u).sort((a, b) => prev[b][0] - prev[a][0]);
+        if (!cs.length) { h += `<div class="card"><h3>${u}</h3><p class="nota">Sem previsão para este estado.</p></div>`; continue; }
+        const med = cs.reduce((s, c) => s + prev[c][0], 0) / cs.length;
+        h += `<div class="card"><h3 data-uf="${u}"><span>${u}</span><span class="up">${nf(med)} sc/ha</span></h3><small class="nota">média de ${cs.length} municípios · toque no estado para ver no mapa</small>
+          <ul>${cs.slice(0, 5).map(c => `<li data-mun="${c}"><span>${esc(cat[c][0])}</span><b>${nf(prev[c][0])}</b></li>`).join("")}</ul></div>`;
+      }
+      h += `</div>`;
+    }
+    const ms = [...muns].filter(c => prev[c] && cat[c]);
+    if (ms.length) {
+      h += `<div class="sec">Municípios que acompanho</div><div class="card" style="margin-bottom:16px"><div class="tb"><table style="min-width:520px"><thead><tr><th>Município</th><th style="text-align:right">Previsão</th><th style="text-align:right">Intervalo 80%</th><th style="text-align:right">vs última safra</th></tr></thead><tbody>
+        ${ms.sort((a, b) => cat[a][0].localeCompare(cat[b][0], "pt-BR")).map(c => { const [pv, inf, sup, , ult] = prev[c], d = ult != null ? pv - ult : null;
+          return `<tr class="r" data-mun="${c}"><td>${esc(cat[c][0])}<small>${cat[c][1]}</small></td><td class="n"><b>${nf(pv)}</b></td><td class="n">${nf(inf)} a ${nf(sup)}</td><td class="n">${d == null ? "–" : `<span class="${d >= 0 ? "up" : "dn"}">${d >= 0 ? "+" : ""}${nf(d)}</span>`}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+    }
+    if (!ufs.length && !ms.length) h += `<div class="card" style="margin-bottom:16px"><p class="nota">Você ainda não escolheu regiões. Clique em “Preferências” para escolher.</p></div>`;
+  }
+  const em = [];
+  if (quer.includes("alertas")) em.push(["Alertas de clima e risco", "Em construção: vamos avisar aqui quando houver risco para as suas regiões e talhões."]);
+  if (quer.includes("plano")) em.push(["Plano da safra", "Em construção: o checklist de plantio por talhão (solo, cultivar, janela, população, tratamento de sementes e dessecação)."]);
+  if (em.length) h += `<div class="rg">${em.map(([t, d]) => `<div class="card"><h3 style="cursor:default">${t}</h3><p class="nota">${d}</p></div>`).join("")}</div>`;
+  $("regs").innerHTML = h;
+}
+$("regs").addEventListener("click", e => {
+  const m = e.target.closest("[data-mun]"), u = e.target.closest("[data-uf]");
+  if (m) { $("faz").classList.remove("on"); SB().abrir(m.dataset.mun); }
+  else if (u) { $("faz").classList.remove("on"); $("uf").value = u.dataset.uf; $("uf").dispatchEvent(new Event("change")); }
+});
+
+document.addEventListener("safra-auth", async e => {
   $("bFaz").style.display = e.detail ? "" : "none";
-  if (!e.detail) { $("faz").classList.remove("on"); fazendas = []; }
+  if (!e.detail) { $("faz").classList.remove("on"); $("mdOn").classList.remove("on"); fazendas = []; perfil = null; uidAberto = null; return; }
+  if (uidAberto === e.detail.uid) return;
+  uidAberto = e.detail.uid;
+  try { await prontoSB(); } catch (er) { return; }
+  perfil = await lerPerfilCompleto();
+  if (!perfil || perfil.onboarding_ok !== "1") abrirOnboarding(); else abrirPainel();
 });
 if (window.SBAuth && window.SBAuth.sess) $("bFaz").style.display = "";

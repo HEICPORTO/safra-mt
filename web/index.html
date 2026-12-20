@@ -131,6 +131,20 @@ footer{color:var(--mut);font-size:13px;padding:10px 24px 34px;max-width:1440px;m
 .hl{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:6px}
 .err{color:var(--red);font-size:13px;margin-top:8px;min-height:18px}
 @media(max-width:900px){.res{grid-template-columns:1fr 1fr}.g2{grid-template-columns:1fr}#faz .wrap{padding:12px}}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;color:var(--txt)}
+.chip.on{background:var(--lime);color:#0a120e;border-color:var(--lime);font-weight:600}
+.ops{display:grid;gap:8px;margin-top:10px}
+.op{display:block;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;width:100%}
+.op b{display:block;font-size:15px}.op small{color:var(--mut)}
+.op.on{border-color:var(--lime);background:#16281d}
+.passos{display:flex;gap:6px;margin:6px 0 4px}.passos i{flex:1;height:5px;border-radius:9px;background:#1b2a21}.passos i.on{background:var(--lime)}
+.rg{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:16px}
+.rg .card{padding:14px}.rg h3{font:700 17px 'Bricolage Grotesque';display:flex;justify-content:space-between;align-items:baseline;cursor:pointer}
+.rg li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px;list-style:none}
+.rg ul{margin:8px 0 0;padding:0}.rg li:hover{color:var(--lime)}
+.sec{font:700 22px 'Bricolage Grotesque';margin:6px 0 10px}
 </style>
 </head>
 <body>
@@ -141,7 +155,7 @@ footer{color:var(--mut);font-size:13px;padding:10px 24px 34px;max-width:1440px;m
     <span class="pill" id="fase">carregando…</span>
     <span class="mono" style="color:var(--mut);font-size:12px" id="upd"></span>
     <button id="bApp" style="display:none">Instalar app</button>
-    <button class="btn" id="bFaz" style="display:none">Minhas fazendas</button>
+    <button class="btn" id="bFaz" style="display:none">Meu painel</button>
     <span id="conta"><button class="btn" id="bEntrar">Entrar</button></span>
   </div>
 </header>
@@ -175,13 +189,16 @@ footer{color:var(--mut);font-size:13px;padding:10px 24px 34px;max-width:1440px;m
 <footer>Dados: IBGE (PAM) e NASA POWER. Modelo: tendência + clima da safra (Ridge, Random Forest, XGBoost, LightGBM). O intervalo mostrado cobre cerca de 80% dos casos no teste 2010–2025. Projeto de TCC — Ciência da Computação, UNEMAT.</footer>
 <div id="tip"></div>
 <div id="faz"><div class="wrap">
-  <div class="topo"><h1 class="display">Minhas fazendas</h1>
+  <div class="topo"><h1 class="display">Meu painel</h1>
     <div class="ctrl"><label class="nota" style="margin:0">Preço da saca (R$)<input id="preco" type="number" min="0" step="0.01" style="width:100px;margin-left:6px"></label>
-    <button class="btn" id="novaFaz">+ Nova fazenda</button><button id="fechaFaz">Voltar ao mapa</button></div></div>
+    <button id="bPref">Preferências</button><button class="btn" id="fechaFaz">Explorar o Brasil</button></div></div>
   <div class="res" id="res"></div>
+  <div id="regs"></div>
+  <div id="fzhead" class="topo" style="margin-top:8px"><h2 class="display" style="font-size:22px">Minhas fazendas</h2><button class="btn" id="novaFaz">+ Nova fazenda</button></div>
   <div id="fzlista"></div>
   <p class="nota" id="fznota"></p>
 </div></div>
+<div class="md" id="mdOn"><form class="box" id="fon"></form></div>
 <div class="md" id="mdFaz"><form class="box" id="ffaz"></form></div>
 <div class="md" id="mdTal"><form class="box" id="ftal"></form></div>
 <datalist id="dlMun"></datalist>
@@ -222,7 +239,7 @@ const get = async p => {
 };
 const lj = x => typeof x === "string" ? JSON.parse(x) : x;
 const $ = id => document.getElementById(id);
-window.SB = { get cat() { return cat; }, get prev() { return prev; }, get safra() { return safra; }, get safras() { return safras; }, get, lj };
+window.SB = { get cat() { return cat; }, get prev() { return prev; }, get safra() { return safra; }, get safras() { return safras; }, get, lj, abrir: c => abrir(c, true) };
 
 let modo = "2d", cat = {}, prev = {}, desemp = null, safra = null, pts = [], sel = null;
 
