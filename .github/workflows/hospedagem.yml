@@ -1,0 +1,22 @@
+name: Publicar site (Firebase Hosting)
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "firebase.json"]
+  workflow_dispatch:
+
+concurrency:
+  group: hospedagem
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: safra-mt
+          channelId: live
