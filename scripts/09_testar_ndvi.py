@@ -14,13 +14,13 @@ INI, FIM = "2025-11-01", "2026-03-31"
 t0 = time.time()
 cli = Client.open("https://earth-search.aws.element84.com/v1")
 busca = cli.search(collections=["sentinel-2-l2a"], intersects={"type": "Point", "coordinates": [LON, LAT]},
-                   datetime=f"{INI}/{FIM}", query={"eo:cloud_cover": {"lt": 40}}, max_items=40)
+                   datetime=f"{INI}/{FIM}", query={"eo:cloud_cover": {"lt": 80}}, max_items=60)
 itens = sorted(busca.items(), key=lambda i: i.datetime)
 print(f"imagens encontradas: {len(itens)} (busca em {time.time()-t0:.1f}s)")
 saida = []
 for it in itens:
     try:
-        epsg = it.properties["proj:epsg"]
+        epsg = it.properties.get("proj:epsg") or int(str(it.properties["proj:code"]).split(":")[1])
         x, y = Transformer.from_crs(4326, epsg, always_xy=True).transform(LON, LAT)
         caixa = (x - RAIO, y - RAIO, x + RAIO, y + RAIO)
         def ler(nome, shape=None):
