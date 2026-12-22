@@ -2,7 +2,7 @@
 
 Sistema de **previsão de produtividade de soja no Brasil** (começou por Mato Grosso e hoje cobre todos os estados produtores), construído com dados abertos, custo zero ou muito baixo e crescimento por etapas. Trabalho de Conclusão de Curso de Ciência da Computação (UNEMAT).
 
-> **Status:** etapas 1 a 4 de 7 concluídas (produtividade do IBGE, clima da NASA POWER, modelos de referência e modelos de aprendizado de máquina). O banco de previsões, o painel web e o cadastro de fazendas ainda não existem. Veja o [roadmap](#roadmap).
+> **Status:** modelo, pipeline automático, banco, site com login, painel personalizado e cadastro de fazendas e talhões estão prontos e no ar. Em andamento: NDVI por talhão, Plano da safra (checklist de pré-plantio), alertas e app Android. Veja a [situação atual](#8-situação-atual).
 
 ---
 
@@ -91,9 +91,13 @@ Descartados: Streamlit Community Cloud (hiberna após 12 h sem acesso) e Supabas
 | 2 | Clima por município e safra (NASA POWER) | **concluída** (2.647 municípios) |
 | 3 | Tabela de treino e modelos de referência | **concluída** |
 | 4 | Modelos de ML, validação e incerteza | **concluída** |
-| 5 | Gravar previsões no Firestore | a fazer |
-| 6 | Painel web, login e cadastro de fazendas | a fazer |
-| 7 | NDVI por talhão | a fazer |
+| 5 | Previsões no Firestore, atualizadas toda segunda-feira | **concluída** |
+| 6 | Site (mapa 3D, ranking), login, cadastro curto, painel personalizado, fazendas e talhões, app instalável (PWA) | **concluída** |
+| 7 | NDVI por talhão | viabilidade confirmada (Sentinel-2); falta validar num talhão real |
+| 8 | Plano da safra (6 blocos de pré-plantio) e alertas de clima e risco | a fazer |
+| 9 | App Android (APK) e publicação na Play Store | a fazer |
+
+Site no ar: **https://safra-mt.web.app** (Firebase Hosting, publicado automaticamente a cada alteração em `web/`).
 
 ### Resultado dos modelos de referência (etapa 3)
 
@@ -130,19 +134,20 @@ Como funciona: o modelo prevê o **desvio em relação à tendência** de cada m
 
 ```
 safra-mt/
-├─ .devcontainer/        ambiente do Codespaces
-├─ .github/workflows/    pipeline.yml (tudo em ordem) e as etapas separadas
-├─ src/safra/            código Python (config, pam, clima, modelo, aprendizado)
-├─ scripts/              um script por etapa (01 IBGE, 02 clima, 03 baselines, 04 modelos)
+├─ .github/workflows/    pipeline, atualização semanal, hospedagem, mapa, vídeo e testes
+├─ src/safra/            código Python (config, pam, clima, modelo, aprendizado, publicar)
+├─ scripts/              um script por etapa (01 IBGE ... 08 mapa, 09 teste de NDVI)
 ├─ tests/                testes automáticos
-├─ notebooks/            análises exploratórias
-├─ docs/                 decisões do projeto
+├─ web/                  site e app (index.html, cadastro.js, sw.js, manifest, ícones)
+├─ firebase/             regras de acesso do Firestore
+├─ firebase.json         configuração da hospedagem
+├─ docs/                 decisões do projeto e roteiro do vídeo
 └─ data/processed/       resultados de cada etapa (guardados no Git pelo pipeline)
 ```
 
 ## 10. Como rodar
 
-**Sem instalar nada:** em **Actions**, escolha **Pipeline completo** e clique em **Run workflow**. Ele baixa o IBGE, baixa o clima, calcula os baselines e treina os modelos; os resultados aparecem em `data/processed/`.
+**Sem instalar nada:** em **Actions**, escolha **Pipeline completo** e clique em **Run workflow**. Ele baixa o IBGE, baixa o clima, calcula os baselines, treina os modelos e gera as previsões; os resultados aparecem em `data/processed/`. O workflow **Atualizar previsão** roda sozinho toda segunda-feira e grava no Firestore.
 
 **No Codespaces:** em **Code → Codespaces → Create codespace on main**; depois, no terminal:
 
@@ -151,19 +156,28 @@ python scripts/01_baixar_pam.py
 python scripts/02_baixar_clima.py
 python scripts/03_baselines.py
 python scripts/04_modelos.py
+python scripts/05_modelos_por_fase.py
+python scripts/06_prever_safra_atual.py
 pytest
 ```
 
-## 11. Limitações conhecidas
+## 11. Segurança
+
+- A chave do Firebase (conta de serviço) existe **somente** como GitHub Secret `FIREBASE_SERVICE_ACCOUNT`. Nunca vai para o código, para o chat ou para pastas sincronizadas.
+- A chave `apiKey` que aparece em `web/index.html` é a chave pública do app web (não é segredo); a proteção está nas regras do Firestore (`firebase/firestore.rules`): cada usuário lê e escreve só `usuarios/{uid}/**`.
+- Pendente antes do lançamento público: exigir login também para ler as previsões e deixar o repositório privado.
+
+## 12. Limitações conhecidas
 
 - Dados do IBGE saem com atraso e municípios novos (emancipados) têm série curta.
 - A janela de clima (outubro a abril) é a mesma para todo o país; o ciclo da soja varia por região (Sul e Matopiba), e isso será ajustado por região na modelagem.
 - Previsão por talhão não é validada (ver seção 3).
-- Os resultados dependem da qualidade do clima e do NDVI disponíveis por safra.
+- Os resultados dependem da qualidade do clima e do NDVI disponíveis por safra; na época das chuvas as nuvens deixam só parte das datas de satélite utilizáveis.
+- O Plano da safra registra e lembra; recomendações agronômicas são do profissional do cliente.
 
-## 12. Fontes
+## 13. Fontes
 
-IBGE/SIDRA (PAM, tabelas 1612 e 5457), NASA POWER, INMET, CHIRPS, MODIS/Sentinel-2, MapBiomas.
+IBGE/SIDRA (PAM, tabelas 1612 e 5457), NASA POWER, Sentinel-2 (Earth Search/AWS). Em avaliação: ZARC (MAPA), SoilGrids, INMET, CHIRPS, CEPEA.
 
 ## Licença
 
